@@ -1,0 +1,602 @@
+{\rtf1\ansi\ansicpg1252\cocoartf1038\cocoasubrtf360
+{\fonttbl\f0\fswiss\fcharset0 Helvetica;\f1\fnil\fcharset0 Calibri;\f2\fnil\fcharset0 TrebuchetMS;
+\f3\ftech\fcharset0 Wingdings-Regular;\f4\fnil\fcharset0 Verdana;\f5\fnil\fcharset0 Tahoma;
+\f6\froman\fcharset0 TimesNewRomanPSMT;}
+{\colortbl;\red255\green255\blue255;\red108\green108\blue108;\red0\green0\blue0;\red0\green57\blue107;
+\red7\green124\blue205;\red108\green108\blue108;\red134\green0\blue0;\red255\green57\blue0;\red0\green0\blue111;
+\red82\green82\blue136;\red0\green114\blue110;\red36\green34\blue137;\red19\green111\blue177;\red0\green0\blue255;
+}
+\pard\tx560\tx1120\tx1680\tx2240\tx2800\tx3360\tx3920\tx4480\tx5040\tx5600\tx6160\tx6720\ql\qnatural\pardirnatural
+
+\f0\b\fs24 \cf2 From: 
+\b0 \cf3 Puneeth Nayak <puneethn@microsoft.com>\
+
+\b \cf2 Date: 
+\b0 \cf3 December 14, 2011 7:39:44 PM EST\
+
+\b \cf2 To: 
+\b0 \cf3 "sys.web@library.nyu.edu" <sys.web@library.nyu.edu>\
+
+\b \cf2 Cc: 
+\b0 \cf3 MSSolve Case Email <casemail@microsoft.com>\
+
+\b \cf2 Subject: \cf3 [REG:111121364786535]Callback:32bit ISAPI filter not working on IIS 7.5 on Server 2008 R2 Analysis\
+\pard\tx560\tx1120\tx1680\tx2240\tx2800\tx3360\tx3920\tx4480\tx5040\tx5600\tx6160\tx6720\ql\qnatural\pardirnatural
+
+\b0 \cf3 \
+\pard\pardeftab720\ql\qnatural
+
+\f1\fs30 \cf4 Hi Barnaby,\cf3 \
+\cf4 \'a0\cf3 \
+\cf4 From the memory analysis we have found that, the w3wp process appears to be crashing on startup, process was up only for 3 seconds. The thread that is causing the process to crash is associated with the component PDSAuth.\cf3 \
+\cf4 \'a0\cf3 \
+\cf4 0:006> lmvm pdsauth\cf3 \
+\cf4 start\'a0\'a0\'a0 end\'a0\'a0\'a0\'a0\'a0\'a0\'a0 module name\cf3 \
+\cf4 10000000 1000d000\'a0\'a0 PDSAuth\'a0\'a0\'a0 (export symbols)\'a0\'a0\'a0\'a0\'a0\'a0 PDSAuth.dll\cf3 \
+\cf4 \'a0\'a0\'a0 Loaded symbol image file: PDSAuth.dll\cf3 \
+\cf4 \'a0\'a0\'a0 Image path: C:\\Windows\\SysWOW64\\inetsrv\\PDSAuth.dll\cf3 \
+\cf4 \'a0\'a0\'a0 Image name: PDSAuth.dll\cf3 \
+\cf4 \'a0\'a0\'a0 Timestamp:\'a0\'a0\'a0\'a0\'a0\'a0\'a0 Mon Dec 12 18:10:57 2011 (4EE68A01)\cf3 \
+\cf4 \'a0\'a0\'a0 CheckSum:\'a0\'a0\'a0\'a0\'a0\'a0\'a0\'a0 0000B8B6\cf3 \
+\cf4 \'a0\'a0\'a0 ImageSize:\'a0\'a0\'a0\'a0\'a0\'a0\'a0 0000D000\cf3 \
+\cf4 \'a0\'a0\'a0 File version:\'a0\'a0\'a0\'a0 0.0.0.0\cf3 \
+\cf4 \'a0\'a0\'a0 Product version:\'a0 0.0.0.0\cf3 \
+\cf4 \'a0\'a0\'a0 File flags:\'a0\'a0\'a0\'a0\'a0\'a0 0 (Mask 0)\cf3 \
+\cf4 \'a0\'a0\'a0 File OS:\'a0\'a0\'a0\'a0\'a0\'a0\'a0\'a0\'a0 0 Unknown Base\cf3 \
+\cf4 \'a0\'a0\'a0 File type:\'a0\'a0\'a0\'a0\'a0\'a0\'a0 0.0 Unknown\cf3 \
+\cf4 \'a0\'a0\'a0 File date:\'a0\'a0\'a0\'a0\'a0\'a0\'a0 00000000.00000000\cf3 \
+\cf4 \'a0\'a0\'a0 Translations:\'a0\'a0\'a0\'a0 0000.04b0 0000.04e4 0409.04b0 0409.04e4\cf3 \
+\cf4 \'a0\cf3 \
+\cf4 It shows that there is a memory corruption when the PDSAuth component is trying to access the heap.\cf3 \
+\cf4 \'a0\cf3 \
+\cf4 I wanted to know if the PDSAuth component is a 3
+\fs24 \super rd
+\fs30 \nosupersub  party vendor component or it is built in house since the build date refers to 12 Dec which means there was a recent change happened.\cf3 \
+\cf4 Also is it possible to run the application by removing this PDSAuth filter, just to make sure that the site works without this component.\cf3 \
+\cf4 \'a0\cf3 \
+\cf4 Let me know if you have queries.\cf3 \
+\cf4 \'a0\cf3 \
+\pard\pardeftab720\ql\qnatural
+
+\f2\fs24 \cf4 Regards,
+\f1\fs30 \cf3 \
+\pard\pardeftab720\ql\qnatural
+
+\f2\b\fs24 \cf5 Puneeth Nayak S
+\f1\b0\fs30 \cf3 \
+\pard\pardeftab720\ql\qnatural
+
+\f2\fs24 \cf6 Developer Support Engineer | ASP.NET | Internet Information Services | Microsoft GTSC
+\f1\fs30 \cf3 \
+
+\f2\fs24 \cf6 \'a0
+\f1\fs30 \cf3 \
+\pard\pardeftab720\ql\qnatural
+
+\fs24 \cf7  
+\fs30 \cf3 \
+\pard\pardeftab720\ql\qnatural
+
+\f3\fs24 \cf4 \'b9
+\f4 \cf8 \'a0\'a0\'a0 
+\f2\b \cf4 Hours\cf9 :
+\b0 \cf10  Mon\'96 Fri [09:00 am to 6:00 pm MST]
+\f1\fs30 \cf3 \
+
+\f3\fs24 \cf4 (
+\f5\b \'a0\cf11 \'a0\'a0
+\f2 \cf4 Office\cf12 : 
+\f0\b0 \cf4 +1 (866) 4257701\'a0
+\f2\b \cf10 (Ext: 2030)
+\f1\b0\fs30 \cf3 \
+
+\f3\fs24 \cf4 *\cf8  
+\f1 \cf4 puneethn@microsoft.com
+\fs30 \cf3 \
+\pard\pardeftab720\ql\qnatural
+
+\fs24 \cf4 \'a0
+\fs30 \cf3 \
+\pard\pardeftab720\ql\qnatural
+
+\f4\fs22 \cf13 If you need immediate assistance on this case and you are unable to contact me either because I am on the phone or away from my desk, please contact my manager. They will assist you in engaging the next available support engineer to work with you.
+\f1\fs30 \cf3 \
+
+\f4\fs22 \cf13 \'a0
+\f1\fs30 \cf3 \
+
+\f4\fs22 \cf13 Manager contact information: Vivek Mukherji
+\f1\fs30 \cf3 \
+
+\f4\fs22 \cf13 Direct Phone: 
+\f0 +1 (866) 4257701\cf4 \'a0
+\f4 \cf13 - Extn.
+\f1\fs30 \cf4  
+\f4\fs22 \cf13 2188
+\f1\fs30 \cf4  
+\f4\fs22 \cf13 or Email:\cf14  {\field{\*\fldinst{HYPERLINK "mailto:Vivek.Mukherji@microsoft.com"}}{\fldrslt \ul Vivek.Mukherji@microsoft.com}}
+\f1\fs30 \cf3 \
+\pard\pardeftab720\ql\qnatural
+\cf4 \'a0\cf3 \
+\pard\pardeftab720\ql\qnatural
+
+\f5\b\fs26 \cf3 From:
+\b0  Puneeth Nayak \uc0\u8232 
+\b Sent:
+\b0  Wednesday, December 14, 2011 3:19 AM\uc0\u8232 
+\b To:
+\b0  'sys.web@library.nyu.edu'\uc0\u8232 
+\b Cc:
+\b0  MSSolve Case Email\uc0\u8232 
+\b Subject:
+\b0  [REG:111121364786535] ] Callback:32bit ISAPI filter not working on IIS 7.5 on Server 2008 R2 SFT Workspace
+\f1\fs30 \
+\'a0\
+\pard\pardeftab720\sa320\ql\qnatural
+
+\f6\fs32 \cf3 Hi Barnaby,\
+Welcome to the Microsoft Services File Transfer application.\
+A workspace has been created for {\field{\*\fldinst{HYPERLINK "mailto:sys.web@library.nyu.edu"}}{\fldrslt \cf14 \ul \ulc14 sys.web@library.nyu.edu}}\
+Service Request: 111121364786535\
+Workspace URL: {\field{\*\fldinst{HYPERLINK "https://sftus.one.microsoft.com/choosetransfer.aspx?key=51003650-bcea-42fb-a4ce-14b5dca6ef9d"}}{\fldrslt \cf14 \ul \ulc14 https://sftus.one.microsoft.com/choosetransfer.aspx?key=51003650-bcea-42fb-a4ce-14b5dca6ef9d}}\
+Password: luYpXE+@Z__t\
+Note: Due to differences in text formatting with various email clients, the workspace link above may appear to be broken. Please be sure to include all text from the URL when typing or copying the workspace link into your browser.\
+This workspace may be used to send files to, and receive files from Microsoft Support. The workspace link and the associated password should only be shared with persons you would like to have access to all files in this workspace.\
+Please contact your Microsoft Support Professional if you need any assistance using the Microsoft Services File Transfer application.\
+\pard\pardeftab720\ql\qnatural
+
+\f2\fs24 \cf3 Regards,
+\f1\fs30 \
+\pard\pardeftab720\ql\qnatural
+
+\f2\b\fs24 \cf5 Puneeth Nayak S
+\f1\b0\fs30 \cf3 \
+\pard\pardeftab720\ql\qnatural
+
+\f2\fs24 \cf6 Developer Support Engineer | ASP.NET | Internet Information Services | Microsoft GTSC
+\f1\fs30 \cf3 \
+
+\f2\fs24 \cf6 \'a0
+\f1\fs30 \cf3 \
+\pard\pardeftab720\ql\qnatural
+
+\fs24 \cf7  
+\fs30 \cf3 \
+\pard\pardeftab720\ql\qnatural
+
+\f3\fs24 \cf4 \'b9
+\f4 \cf8 \'a0\'a0\'a0 
+\f2\b \cf4 Hours\cf9 :
+\b0 \cf10  Mon\'96 Fri [09:00 am to 6:00 pm MST]
+\f1\fs30 \cf3 \
+
+\f3\fs24 \cf4 (
+\f5\b \'a0\cf11 \'a0\'a0
+\f2 \cf4 Office\cf12 : 
+\f0\b0 \cf4 +1 (866) 4257701\cf3 \'a0
+\f2\b \cf10 (Ext: 2030)
+\f1\b0\fs30 \cf3 \
+
+\f3\fs24 \cf4 *\cf8  
+\f1 \cf4 puneethn@microsoft.com
+\fs30 \cf3 \
+\pard\pardeftab720\ql\qnatural
+
+\fs24 \cf4 \'a0
+\fs30 \cf3 \
+\pard\pardeftab720\ql\qnatural
+
+\f4\fs22 \cf13 If you need immediate assistance on this case and you are unable to contact me either because I am on the phone or away from my desk, please contact my manager. They will assist you in engaging the next available support engineer to work with you.
+\f1\fs30 \cf3 \
+
+\f4\fs22 \cf13 \'a0
+\f1\fs30 \cf3 \
+
+\f4\fs22 \cf13 Manager contact information: Vivek Mukherji
+\f1\fs30 \cf3 \
+
+\f4\fs22 \cf13 Direct Phone: 
+\f0 +1 (866) 4257701\cf3 \'a0
+\f4 \cf13 - Extn.
+\f1\fs30 \cf3  
+\f4\fs22 \cf13 2188
+\f1\fs30 \cf3  
+\f4\fs22 \cf13 or Email:\cf14  {\field{\*\fldinst{HYPERLINK "mailto:Vivek.Mukherji@microsoft.com"}}{\fldrslt Vivek.Mukherji@microsoft.com}}
+\f1\fs30 \cf3 \
+\'a0\
+\pard\pardeftab720\sa320\ql\qnatural
+
+\f6\fs32 \cf3 \'a0
+\f1\fs30 \
+\pard\pardeftab720\sa160\qc
+
+\f6\fs32 \cf3 \
+\pard\pardeftab720\sa320\ql\qnatural
+\cf3 Microsoft is committed to protecting your privacy. Please read the {\field{\*\fldinst{HYPERLINK "http://privacy.microsoft.com/en-us/default.mspx"}}{\fldrslt \cf14 \ul \ulc14 Microsoft Privacy Statement}} for more information. \uc0\u8232 The above is an email for a support case from Microsoft Corp.\u8232 REPLY ALL TO THIS MESSAGE or INCLUDE {\field{\*\fldinst{HYPERLINK "mailto:casemail@microsoft.com"}}{\fldrslt \cf14 \ul \ulc14 casemail@microsoft.com}} IN YOUR REPLY if you want your response added to the case automatically. \'a0For technical assistance, please include the Support Engineer on the TO: line.\uc0\u8232 Thank you.\
+\
+\page \pard\tx560\tx1120\tx1680\tx2240\tx2800\tx3360\tx3920\tx4480\tx5040\tx5600\tx6160\tx6720\ql\qnatural\pardirnatural
+
+\f0\b\fs24 \cf2 From: 
+\b0 \cf3 Puneeth Nayak <puneethn@microsoft.com>\
+
+\b \cf2 Date: 
+\b0 \cf3 December 15, 2011 2:15:06 PM EST\
+
+\b \cf2 To: 
+\b0 \cf3 Barnaby Alter <ba36@nyu.edu>\
+
+\b \cf2 Cc: 
+\b0 \cf3 "sys.web@library.nyu.edu" <sys.web@library.nyu.edu>, MSSolve Case Email <casemail@microsoft.com>\
+
+\b \cf2 Subject: \cf3 RE: [REG:111121364786535]Callback:32bit ISAPI filter not working on IIS 7.5 on Server 2008 R2 Analysis\
+\pard\tx560\tx1120\tx1680\tx2240\tx2800\tx3360\tx3920\tx4480\tx5040\tx5600\tx6160\tx6720\ql\qnatural\pardirnatural
+
+\b0 \cf3 \
+\pard\pardeftab720\ql\qnatural
+
+\f1\fs30 \cf4 Hi Barnaby,
+\f6\fs32 \cf3 \
+
+\f1\fs30 \cf4 \'a0
+\f6\fs32 \cf3 \
+
+\f1\fs30 \cf4 Thank you for the response. We have a isapi team in Microsoft who can help us in the scenario. You will be receiving a call from a isapi team engineer to discuss on this.
+\f6\fs32 \cf3 \
+
+\f1\fs30 \cf4 \'a0
+\f6\fs32 \cf3 \
+\pard\pardeftab720\ql\qnatural
+
+\f2\fs24 \cf4 Regards,
+\f6\fs32 \cf3 \
+\pard\pardeftab720\ql\qnatural
+
+\f2\b\fs24 \cf5 Puneeth Nayak S
+\f6\b0\fs32 \cf3 \
+\pard\pardeftab720\ql\qnatural
+
+\f2\fs24 \cf6 Developer Support Engineer | ASP.NET | Internet Information Services | Microsoft GTSC
+\f6\fs32 \cf3 \
+
+\f2\fs24 \cf6 \'a0
+\f6\fs32 \cf3 \
+\pard\pardeftab720\ql\qnatural
+
+\f1\fs24 \cf7  
+\f6\fs32 \cf3 \
+\pard\pardeftab720\ql\qnatural
+
+\f3\fs24 \cf4 \'b9
+\f4 \cf8 \'a0\'a0\'a0 
+\f2\b \cf4 Hours\cf9 :
+\b0 \cf10  Mon\'96 Fri [09:00 am to 6:00 pm MST]
+\f6\fs32 \cf3 \
+
+\f3\fs24 \cf4 (
+\f5\b \'a0\cf11 \'a0\'a0
+\f2 \cf4 Office\cf12 : 
+\f0\b0 \cf4 +1 (866) 4257701\'a0
+\f2\b \cf10 (Ext: 2030)
+\f6\b0\fs32 \cf3 \
+
+\f3\fs24 \cf4 *\cf8  
+\f1 \cf4 puneethn@microsoft.com
+\f6\fs32 \cf3 \
+\pard\pardeftab720\ql\qnatural
+
+\f1\fs24 \cf4 \'a0
+\f6\fs32 \cf3 \
+\pard\pardeftab720\ql\qnatural
+
+\f4\fs22 \cf13 If you need immediate assistance on this case and you are unable to contact me either because I am on the phone or away from my desk, please contact my manager. They will assist you in engaging the next available support engineer to work with you.
+\f6\fs32 \cf3 \
+
+\f4\fs22 \cf13 \'a0
+\f6\fs32 \cf3 \
+
+\f4\fs22 \cf13 Manager contact information: Vivek Mukherji
+\f6\fs32 \cf3 \
+
+\f4\fs22 \cf13 Direct Phone: 
+\f0 +1 (866) 4257701\cf4 \'a0
+\f4 \cf13 - Extn.
+\f1\fs30 \cf4  
+\f4\fs22 \cf13 2188
+\f1\fs30 \cf4  
+\f4\fs22 \cf13 or Email:\cf14  {\field{\*\fldinst{HYPERLINK "mailto:Vivek.Mukherji@microsoft.com"}}{\fldrslt \ul Vivek.Mukherji@microsoft.com}}
+\f6\fs32 \cf3 \
+\pard\pardeftab720\ql\qnatural
+
+\f1\fs30 \cf4 \'a0
+\f6\fs32 \cf3 \
+\pard\pardeftab720\ql\qnatural
+
+\f5\b\fs26 \cf3 From:
+\b0  Barnaby Alter [mailto:ba36@nyu.edu] \uc0\u8232 
+\b Sent:
+\b0  Thursday, December 15, 2011 8:13 PM\uc0\u8232 
+\b To:
+\b0  Puneeth Nayak\uc0\u8232 
+\b Cc:
+\b0  sys.web@library.nyu.edu; MSSolve Case Email\uc0\u8232 
+\b Subject:
+\b0  Re: [REG:111121364786535]Callback:32bit ISAPI filter not working on IIS 7.5 on Server 2008 R2 Analysis
+\f6\fs32 \
+\'a0\
+Hi Puneeth,\
+\'a0\
+Thanks for getting back to us. The PDSAuth.dll ISAPI Filter is in-house. The site seems to run without that ISAPI filter, however this dll has worked for us for years without crashing the server. Is it possible that the new architecture doesn't support however the code is working? Is there some way to pinpoint how, where or why the application is failing?\'a0\
+\'a0\
+Does this error mean that the application is not allocating and deallocating memory correctly? I have been making changes to the application over the past week in an attempt to debug it, but it was not working before these changes as well.\
+\'a0\
+Thanks,\
+\'a0\
+\pard\pardeftab720\ql\qnatural
+
+\f0\fs24 \cf3 Barnaby Alter
+\f6\fs32 \
+
+\f0\fs24 Web Development
+\f6\fs32 \
+
+\f0\fs24 Division of Libraries
+\f6\fs32 \
+
+\f0\fs24 NYU
+\f6\fs32 \
+\'a0\
+On Dec 14, 2011, at 7:39 PM, Puneeth Nayak wrote:\
+\uc0\u8232 \
+\pard\pardeftab720\ql\qnatural
+
+\f1\fs30 \cf4 Hi Barnaby,
+\f6\fs32 \cf3 \
+
+\f1\fs30 \cf4 \'a0
+\f6\fs32 \cf3 \
+
+\f1\fs30 \cf4 From the memory analysis we have found that, the w3wp process appears to be crashing on startup, process was up only for 3 seconds. The thread that is causing the process to crash is associated with the component PDSAuth.
+\f6\fs32 \cf3 \
+
+\f1\fs30 \cf4 \'a0
+\f6\fs32 \cf3 \
+
+\f1\fs30 \cf4 0:006> lmvm pdsauth
+\f6\fs32 \cf3 \
+
+\f1\fs30 \cf4 start\'a0\'a0\'a0 end\'a0\'a0\'a0\'a0\'a0\'a0\'a0 module name
+\f6\fs32 \cf3 \
+
+\f1\fs30 \cf4 10000000 1000d000\'a0\'a0 PDSAuth\'a0\'a0\'a0 (export symbols)\'a0\'a0\'a0\'a0\'a0\'a0 PDSAuth.dll
+\f6\fs32 \cf3 \
+
+\f1\fs30 \cf4 \'a0\'a0\'a0 Loaded symbol image file: PDSAuth.dll
+\f6\fs32 \cf3 \
+
+\f1\fs30 \cf4 \'a0\'a0\'a0 Image path: C:\\Windows\\SysWOW64\\inetsrv\\PDSAuth.dll
+\f6\fs32 \cf3 \
+
+\f1\fs30 \cf4 \'a0\'a0\'a0 Image name: PDSAuth.dll
+\f6\fs32 \cf3 \
+
+\f1\fs30 \cf4 \'a0\'a0\'a0 Timestamp:\'a0\'a0\'a0\'a0\'a0\'a0\'a0 Mon Dec 12 18:10:57 2011 (4EE68A01)
+\f6\fs32 \cf3 \
+
+\f1\fs30 \cf4 \'a0\'a0\'a0 CheckSum:\'a0\'a0\'a0\'a0\'a0\'a0\'a0\'a0 0000B8B6
+\f6\fs32 \cf3 \
+
+\f1\fs30 \cf4 \'a0\'a0\'a0 ImageSize:\'a0\'a0\'a0\'a0\'a0\'a0\'a0 0000D000
+\f6\fs32 \cf3 \
+
+\f1\fs30 \cf4 \'a0\'a0\'a0 File version:\'a0\'a0\'a0\'a0 0.0.0.0
+\f6\fs32 \cf3 \
+
+\f1\fs30 \cf4 \'a0\'a0\'a0 Product version:\'a0 0.0.0.0
+\f6\fs32 \cf3 \
+
+\f1\fs30 \cf4 \'a0\'a0\'a0 File flags:\'a0\'a0\'a0\'a0\'a0\'a0 0 (Mask 0)
+\f6\fs32 \cf3 \
+
+\f1\fs30 \cf4 \'a0\'a0\'a0 File OS:\'a0\'a0\'a0\'a0\'a0\'a0\'a0\'a0\'a0 0 Unknown Base
+\f6\fs32 \cf3 \
+
+\f1\fs30 \cf4 \'a0\'a0\'a0 File type:\'a0\'a0\'a0\'a0\'a0\'a0\'a0 0.0 Unknown
+\f6\fs32 \cf3 \
+
+\f1\fs30 \cf4 \'a0\'a0\'a0 File date:\'a0\'a0\'a0\'a0\'a0\'a0\'a0 00000000.00000000
+\f6\fs32 \cf3 \
+
+\f1\fs30 \cf4 \'a0\'a0\'a0 Translations:\'a0\'a0\'a0\'a0 0000.04b0 0000.04e4 0409.04b0 0409.04e4
+\f6\fs32 \cf3 \
+
+\f1\fs30 \cf4 \'a0
+\f6\fs32 \cf3 \
+
+\f1\fs30 \cf4 It shows that there is a memory corruption when the PDSAuth component is trying to access the heap.
+\f6\fs32 \cf3 \
+
+\f1\fs30 \cf4 \'a0
+\f6\fs32 \cf3 \
+
+\f1\fs30 \cf4 I wanted to know if the PDSAuth component is a 3
+\fs24 \super rd
+\fs30 \nosupersub \'a0party vendor component or it is built in house since the build date refers to 12 Dec which means there was a recent change happened.
+\f6\fs32 \cf3 \
+
+\f1\fs30 \cf4 Also is it possible to run the application by removing this PDSAuth filter, just to make sure that the site works without this component.
+\f6\fs32 \cf3 \
+
+\f1\fs30 \cf4 \'a0
+\f6\fs32 \cf3 \
+
+\f1\fs30 \cf4 Let me know if you have queries.
+\f6\fs32 \cf3 \
+
+\f1\fs30 \cf4 \'a0
+\f6\fs32 \cf3 \
+\pard\pardeftab720\ql\qnatural
+
+\f2\fs24 \cf4 Regards,
+\f6\fs32 \cf3 \
+\pard\pardeftab720\ql\qnatural
+
+\f2\b\fs24 \cf5 Puneeth Nayak S
+\f6\b0\fs32 \cf3 \
+\pard\pardeftab720\ql\qnatural
+
+\f2\fs24 \cf6 Developer Support Engineer |\'a0{\field{\*\fldinst{HYPERLINK "http://ASP.NET/"}}{\fldrslt \cf14 \ul \ulc14 ASP.NET}}\'a0| Internet Information Services | Microsoft GTSC
+\f6\fs32 \cf3 \
+
+\f2\fs24 \cf6 \'a0
+\f6\fs32 \cf3 \
+\pard\pardeftab720\ql\qnatural
+
+\f1\fs24 \cf7 <image001.jpg>
+\f6\fs32 \cf3 \
+\pard\pardeftab720\ql\qnatural
+
+\f3\fs24 \cf4 \'b9
+\f4 \cf8 \'a0\'a0\'a0\'a0
+\f2\b \cf4 Hours\cf9 :
+\b0 \cf10 \'a0Mon\'96 Fri [09:00 am to 6:00 pm MST]
+\f6\fs32 \cf3 \
+
+\f3\fs24 \cf4 (
+\f5\b \'a0\cf11 \'a0\'a0
+\f2 \cf4 Office\cf12 :\'a0
+\f0\b0 \cf4 +1 (866) 4257701\'a0
+\f2\b \cf10 (Ext: 2030)
+\f6\b0\fs32 \cf3 \
+
+\f3\fs24 \cf4 *
+\f6 \cf8 \'a0{\field{\*\fldinst{HYPERLINK "mailto:puneethn@microsoft.com"}}{\fldrslt 
+\f1 \cf14 \ul \ulc14 puneethn@microsoft.com}}
+\fs32 \cf3 \
+\pard\pardeftab720\ql\qnatural
+
+\f1\fs24 \cf4 \'a0
+\f6\fs32 \cf3 \
+\pard\pardeftab720\ql\qnatural
+
+\f4\fs22 \cf13 If you need immediate assistance on this case and you are unable to contact me either because I am on the phone or away from my desk, please contact my manager. They will assist you in engaging the next available support engineer to work with you.
+\f6\fs32 \cf3 \
+
+\f4\fs22 \cf13 \'a0
+\f6\fs32 \cf3 \
+
+\f4\fs22 \cf13 Manager contact information: Vivek Mukherji
+\f6\fs32 \cf3 \
+
+\f4\fs22 \cf13 Direct Phone:\'a0
+\f0 +1 (866) 4257701\cf4 \'a0
+\f4 \cf13 - Extn.
+\f1\fs30 \cf4 \'a0
+\f4\fs22 \cf13 2188
+\f1\fs30 \cf4 \'a0
+\f4\fs22 \cf13 or Email:\cf14 \'a0{\field{\*\fldinst{HYPERLINK "mailto:Vivek.Mukherji@microsoft.com"}}{\fldrslt \ul Vivek.Mukherji@microsoft.com}}
+\f6\fs32 \cf3 \
+\pard\pardeftab720\ql\qnatural
+
+\f1\fs30 \cf4 \'a0
+\f6\fs32 \cf3 \
+\pard\pardeftab720\ql\qnatural
+
+\f5\b\fs26 \cf3 From:
+\b0 \'a0Puneeth Nayak\'a0\uc0\u8232 
+\b Sent:
+\b0 \'a0Wednesday, December 14, 2011 3:19 AM\uc0\u8232 
+\b To:
+\b0 \'a0{\field{\*\fldinst{HYPERLINK "mailto:'sys.web@library.nyu.edu"}}{\fldrslt \cf14 \ul \ulc14 'sys.web@library.nyu.edu}}'\uc0\u8232 
+\b Cc:
+\b0 \'a0MSSolve Case Email\uc0\u8232 
+\b Subject:
+\b0 \'a0[REG:111121364786535] ] Callback:32bit ISAPI filter not working on IIS 7.5 on Server 2008 R2 SFT Workspace
+\f6\fs32 \
+\pard\pardeftab720\ql\qnatural
+
+\f1\fs30 \cf3 \'a0
+\f6\fs32 \
+\pard\pardeftab720\sa320\ql\qnatural
+\cf3 Hi Barnaby,\
+Welcome to the Microsoft Services File Transfer application.\
+A workspace has been created for\'a0{\field{\*\fldinst{HYPERLINK "mailto:sys.web@library.nyu.edu"}}{\fldrslt \cf14 \ul \ulc14 sys.web@library.nyu.edu}}\
+Service Request: 111121364786535\
+Workspace URL:\'a0{\field{\*\fldinst{HYPERLINK "https://sftus.one.microsoft.com/choosetransfer.aspx?key=51003650-bcea-42fb-a4ce-14b5dca6ef9d"}}{\fldrslt \cf14 \ul \ulc14 https://sftus.one.microsoft.com/choosetransfer.aspx?key=51003650-bcea-42fb-a4ce-14b5dca6ef9d}}\
+Password: luYpXE+@Z__t\
+Note: Due to differences in text formatting with various email clients, the workspace link above may appear to be broken. Please be sure to include all text from the URL when typing or copying the workspace link into your browser.\
+This workspace may be used to send files to, and receive files from Microsoft Support. The workspace link and the associated password should only be shared with persons you would like to have access to all files in this workspace.\
+Please contact your Microsoft Support Professional if you need any assistance using the Microsoft Services File Transfer application.\
+\pard\pardeftab720\ql\qnatural
+
+\f2\fs24 \cf3 Regards,
+\f6\fs32 \
+\pard\pardeftab720\ql\qnatural
+
+\f2\b\fs24 \cf5 Puneeth Nayak S
+\f6\b0\fs32 \cf3 \
+\pard\pardeftab720\ql\qnatural
+
+\f2\fs24 \cf6 Developer Support Engineer |\'a0{\field{\*\fldinst{HYPERLINK "http://ASP.NET/"}}{\fldrslt \cf14 \ul \ulc14 ASP.NET}}\'a0| Internet Information Services | Microsoft GTSC
+\f6\fs32 \cf3 \
+
+\f2\fs24 \cf6 \'a0
+\f6\fs32 \cf3 \
+\pard\pardeftab720\ql\qnatural
+
+\f1\fs24 \cf7 <image001.jpg>
+\f6\fs32 \cf3 \
+\pard\pardeftab720\ql\qnatural
+
+\f3\fs24 \cf4 \'b9
+\f4 \cf8 \'a0\'a0\'a0\'a0
+\f2\b \cf4 Hours\cf9 :
+\b0 \cf10 \'a0Mon\'96 Fri [09:00 am to 6:00 pm MST]
+\f6\fs32 \cf3 \
+
+\f3\fs24 \cf4 (
+\f5\b \'a0\cf11 \'a0\'a0
+\f2 \cf4 Office\cf12 :\'a0
+\f0\b0 \cf4 +1 (866) 4257701\cf3 \'a0
+\f2\b \cf10 (Ext: 2030)
+\f6\b0\fs32 \cf3 \
+
+\f3\fs24 \cf4 *
+\f6 \cf8 \'a0{\field{\*\fldinst{HYPERLINK "mailto:puneethn@microsoft.com"}}{\fldrslt 
+\f1 \cf14 \ul \ulc14 puneethn@microsoft.com}}
+\fs32 \cf3 \
+\pard\pardeftab720\ql\qnatural
+
+\f1\fs24 \cf4 \'a0
+\f6\fs32 \cf3 \
+\pard\pardeftab720\ql\qnatural
+
+\f4\fs22 \cf13 If you need immediate assistance on this case and you are unable to contact me either because I am on the phone or away from my desk, please contact my manager. They will assist you in engaging the next available support engineer to work with you.
+\f6\fs32 \cf3 \
+
+\f4\fs22 \cf13 \'a0
+\f6\fs32 \cf3 \
+
+\f4\fs22 \cf13 Manager contact information: Vivek Mukherji
+\f6\fs32 \cf3 \
+
+\f4\fs22 \cf13 Direct Phone:\'a0
+\f0 +1 (866) 4257701\cf3 \'a0
+\f4 \cf13 - Extn.
+\f1\fs30 \cf3 \'a0
+\f4\fs22 \cf13 2188
+\f1\fs30 \cf3 \'a0
+\f4\fs22 \cf13 or Email:\cf14 \'a0{\field{\*\fldinst{HYPERLINK "mailto:Vivek.Mukherji@microsoft.com"}}{\fldrslt Vivek.Mukherji@microsoft.com}}
+\f6\fs32 \cf3 \
+\pard\pardeftab720\ql\qnatural
+
+\f1\fs30 \cf3 \'a0
+\f6\fs32 \
+\pard\pardeftab720\sa320\ql\qnatural
+\cf3 \'a0\
+\pard\pardeftab720\sa160\qc
+\cf3 \
+\pard\pardeftab720\sa320\ql\qnatural
+\cf3 Microsoft is committed to protecting your privacy. Please read the\'a0{\field{\*\fldinst{HYPERLINK "http://privacy.microsoft.com/en-us/default.mspx"}}{\fldrslt \cf14 \ul \ulc14 Microsoft Privacy Statement}}\'a0for more information.\'a0\uc0\u8232 The above is an email for a support case from Microsoft Corp.\u8232 REPLY ALL TO THIS MESSAGE or INCLUDE\'a0{\field{\*\fldinst{HYPERLINK "mailto:casemail@microsoft.com"}}{\fldrslt \cf14 \ul \ulc14 casemail@microsoft.com}}\'a0IN YOUR REPLY if you want your response added to the case automatically. \'a0For technical assistance, please include the Support Engineer on the TO: line.\uc0\u8232 Thank you.\
+\pard\pardeftab720\ql\qnatural
+\cf3 \'a0\
+}

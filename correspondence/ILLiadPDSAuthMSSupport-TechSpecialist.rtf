@@ -1,0 +1,3188 @@
+{\rtf1\ansi\ansicpg1252\cocoartf1038\cocoasubrtf360
+{\fonttbl\f0\fswiss\fcharset0 Helvetica;\f1\fnil\fcharset0 Calibri;\f2\froman\fcharset0 TimesNewRomanPSMT;
+\f3\fnil\fcharset0 Tahoma;}
+{\colortbl;\red255\green255\blue255;\red108\green108\blue108;\red0\green0\blue0;\red255\green255\blue0;
+\red0\green0\blue255;\red0\green57\blue107;\red31\green31\blue31;}
+\pard\tx560\tx1120\tx1680\tx2240\tx2800\tx3360\tx3920\tx4480\tx5040\tx5600\tx6160\tx6720\ql\qnatural\pardirnatural
+
+\f0\b\fs24 \cf2 From:
+\b0 \cf3 Hui Zhu <huizhu@microsoft.com>\
+
+\b \cf2 Date:
+\b0 \cf3 December 15, 2011 8:24:32 PM EST\
+
+\b \cf2 To:
+\b0 \cf3 "ba36@nyu.edu" <ba36@nyu.edu>, "sys.web@library.nyu.edu" <sys.web@library.nyu.edu>\
+
+\b \cf2 Cc:
+\b0 \cf3 MSSolve Case Email <casemail@microsoft.com>\
+
+\b \cf2 Subject: \cf3 [REG:111121364786535] Callback:32bit ISAPI filter not working on IIS 7.5 on Server 2008 R2\
+\pard\tx560\tx1120\tx1680\tx2240\tx2800\tx3360\tx3920\tx4480\tx5040\tx5600\tx6160\tx6720\ql\qnatural\pardirnatural
+
+\b0 \cf3 \
+\pard\pardeftab720\ql\qnatural
+
+\f1\fs30 \cf3 Hi Barnaby,\
+\'a0\
+Thank you for choosing Microsoft Dev Support. My name is Hugh Zhu and I am the escalation engineer from HTTP protocol team who will continue working with you on this ISAPI heap corruption case, you can reach me using the contact information below and referencing the case ID.\
+\'a0\
+I checked the memory dump files:\
+We crashed in:\
+00dad1f4 7708aebb ntdll!RtlpAnalyzeHeapFailure+0x25b\
+00dad2d8 77033cce ntdll!RtlpAllocateHeap+0x62b\
+00dad35c 66160269 ntdll!RtlAllocateHeap+0x23a\
+00dad37c 661602d1 msvcr100!malloc+0x4b\
+00dad398 10001c93 msvcr100!operator new+0x1f\
+WARNING: Stack unwind information not available. Following frames may be wrong.\
+00dad3bc 10004a08 PDSAuth+0x1c93\
+00daf40c 10004ce2 PDSAuth!GetFilterVersion+0x1448\
+00daf41c 66239c64 PDSAuth!HttpFilterProc+0x22\
+00daf590 66239e09 filter!W3_FILTER_CONTEXT::NotifyFilters+0x153\
+00daf5c4 66234cfc filter!W3_FILTER_CONTEXT::HandleRequestStart+0x49\
+00daf75c 66235348 filter!GlobalDoWork+0x3ef\
+00daf76c 66392246 filter!CIISGlobalModule::OnGlobalPreBeginRequest+0x12\
+00daf77c 6637a67a iiscore!VIRTUAL_MODULE::GlobalDoWork+0x53\
+00daf7a0 66385953 iiscore!W3_SERVER::GlobalNotify+0x98\
+\'a0\
+So, When ISAPI filter dll, PDSAuth.dll called C/C++ new operator to access a heap address which had been corrupted/damaged in earlier time, then the entire process was crashed.\
+\'a0\
+The difficult part for heap corruption is: When the process is trying to access the damaged heap address, the crash will happen. But at that moment the function, which is responsible for damaging the heap in earlier time, had been long gone.\
+The exception code: c0000374 means STATUS_HEAP_CORRUPTION\
+\'a0\
+The real problem we have is:\
+\pard\pardeftab720\ql\qnatural
+\cf3 \cb4 Error address: 01a71890\cb1 \
+\cb4 Heap handle: 01a70000\cb1 \
+\cb4 Error type heap_failure_buffer_overrun (6)\cb1  , which means in some function had used more memory space than it originally been allocated.\
+\'a0\
+To possibly tell which function damaged heap, we can enable PageHeap for the process, which will help to detect the buffer_overrun scenario.\
+\'a0\
+Here is step:\
+1)
+\f2\fs18 \'a0\'a0\'a0\'a0\'a0
+\f1\fs30 Install 32 bit debugging tools for windows since your IIS is running in 32 bit model\
+\pard\pardeftab720\ql\qnatural
+{\field{\*\fldinst{HYPERLINK "http://msdl.microsoft.com/download/symbols/debuggers/dbg_x86_6.11.1.404.msi"}}{\fldrslt \cf5 \ul \ulc5 http://msdl.microsoft.com/download/symbols/debuggers/dbg_x86_6.11.1.404.msi}}\
+2)
+\f2\fs18 \'a0\'a0\'a0\'a0\'a0
+\f1\fs30 Run the 32 bit dos command with \'93run as administrator\'94\
+Find \'93c:\\windows\\SysWow64\\cmd.exe\'94 in windows explorer and right click mouse and \'93run as administrator\'94\
+3)
+\f2\fs18 \'a0\'a0\'a0\'a0\'a0
+\f1\fs30 Go to 32 bit debugging tools installation folder.\
+4)
+\f2\fs18 \'a0\'a0\'a0\'a0\'a0
+\f1\fs30 Enable full pageheap for w3wp.exe process\
+\'93gflags -p /enable <processname>.exe /full\'94\'a0\
+5)
+\f2\fs18 \'a0\'a0\'a0\'a0\'a0
+\f1\fs30 Then using the previous routine to create the memory dump file.\
+\'a0\
+Note: enable Full pageheap will increase the w3wp.exe memory consumption. So, we will need to make sure your machine has enough memory.\
+Here is the step to disable PageHeap: follow step 1~3, then run command: "gflags -p /disable w3wp.exe"\
+\'a0\
+Also, to further debugging into the function inside of C:\\Windows\\SysWOW64\\inetsrv\\PDSAuth.dll, we will need your developer provide the match debugging symbol .pdb file.\
+\'a0\
+Since the following dll was just created 3 days back, we are also wondering any possible new change introduced in PDSAuth.dll may cause the heap buffer overrun issue.\
+0:006> lmv m PDSAuth\
+start\'a0\'a0\'a0 end\'a0\'a0\'a0\'a0\'a0\'a0\'a0 module name\
+10000000 1000d000\'a0\'a0 PDSAuth\'a0\'a0\'a0 (export symbols)\'a0\'a0\'a0\'a0 \'a0\'a0PDSAuth.dll\
+\'a0\'a0\'a0 Loaded symbol image file: PDSAuth.dll\
+\'a0\'a0\'a0 Image path: C:\\Windows\\SysWOW64\\inetsrv\\PDSAuth.dll\
+\'a0\'a0\'a0 Image name: PDSAuth.dll\
+\'a0\'a0\'a0 \cb4 Timestamp:\'a0\'a0\'a0\'a0\'a0\'a0\'a0 Mon Dec 12 17:10:57 2011 (4EE68A01)\cb1 \
+\'a0\
+If you need any additional information or help, please feel free to call or Email me.\
+\'a0\
+Thanks.\
+\'a0\
+hui zhu\
+Senior Escalation Engineer\
+Email: {\field{\*\fldinst{HYPERLINK "mailto:huizhu@microsoft.com"}}{\fldrslt \cf5 \ul \ulc5 huizhu@microsoft.com}} \'a0\'a0\
+Phone: +1-(469)-775-8674 (Local Number)\
+Time zone: (UTC-06:00) Central Time (US and Canada)\
+Alternative Contact Information\
+Local country phone number: http://support.microsoft.com/globalenglish\
+Extension: 1143227\
+\'a0\
+Meeting and exceeding your expectations are my top priorities. We are interested in any feedback you might have about the service you received on this incident.\
+Manager: Ed Walters\
+Phone: +1 (469) 775-6526\
+Email: {\field{\*\fldinst{HYPERLINK "mailto:edwalt@microsoft.com"}}{\fldrslt \cf5 \ul \ulc5 edwalt@microsoft.com}}\
+\
+\page \pard\tx560\tx1120\tx1680\tx2240\tx2800\tx3360\tx3920\tx4480\tx5040\tx5600\tx6160\tx6720\ql\qnatural\pardirnatural
+
+\f0\b\fs24 \cf2 From:
+\b0 \cf3 Hui Zhu <huizhu@microsoft.com>\
+
+\b \cf2 Date:
+\b0 \cf3 December 16, 2011 10:46:38 AM EST\
+
+\b \cf2 To:
+\b0 \cf3 "ba36@nyu.edu" <ba36@nyu.edu>, "sys.web@library.nyu.edu" <sys.web@library.nyu.edu>\
+
+\b \cf2 Subject: \cf3 RE: [REG:111121364786535] Callback:32bit ISAPI filter not working on IIS 7.5 on Server 2008 R2\
+\pard\tx560\tx1120\tx1680\tx2240\tx2800\tx3360\tx3920\tx4480\tx5040\tx5600\tx6160\tx6720\ql\qnatural\pardirnatural
+
+\b0 \cf3 \
+\pard\pardeftab720\ql\qnatural
+
+\f1\fs30 \cf6 Hi Barnaby,\cf3 \
+\cf6 \'a0\cf3 \
+\cf6 Good morning! If you need any additional information on our debugging analysis /action plan, please feel free to call or Email me.\cf3 \
+\cf6 \'a0\cf3 \
+\cf6 Thanks.\cf3 \
+\cf6 \'a0\cf3 \
+\cf6 hui zhu\cf3 \
+\cf6 Senior Escalation Engineer\cf3 \
+\cf6 Email: huizhu@microsoft.com\'a0\'a0\cf3 \
+\cf6 Phone: +1-(469)-775-8674 (Local Number)\cf3 \
+\cf6 Time zone: (UTC-06:00) Central Time (US and Canada)\cf3 \
+\cf6 Alternative Contact Information\cf3 \
+\cf6 Local country phone number: http://support.microsoft.com/globalenglish\cf3 \
+\cf6 Extension: 1143227\cf3 \
+\cf6 \'a0\cf3 \
+\cf6 Meeting and exceeding your expectations are my top priorities. We are interested in any feedback you might have about the service you received on this incident.\cf3 \
+\cf6 Manager: Ed Walters\cf3 \
+\cf6 Phone: +1 (469) 775-6526\cf3 \
+\cf6 Email: edwalt@microsoft.com\cf3 \
+\cf6 \'a0\cf3 \
+\pard\pardeftab720\ql\qnatural
+
+\f3\b\fs26 \cf3 From:
+\b0  Hui Zhu \uc0\u8232
+\b Sent:
+\b0  Thursday, December 15, 2011 7:23 PM\uc0\u8232
+\b To:
+\b0  'ba36@nyu.edu'; 'sys.web@library.nyu.edu'\uc0\u8232
+\b Cc:
+\b0  MSSolve Case Email\uc0\u8232
+\b Subject:
+\b0  [REG:111121364786535] Callback:32bit ISAPI filter not working on IIS 7.5 on Server 2008 R2
+\f1\fs30 \
+\'a0\
+Hi Barnaby,\
+\'a0\
+Thank you for choosing Microsoft Dev Support. My name is Hugh Zhu and I am the escalation engineer from HTTP protocol team who will continue working with you on this ISAPI heap corruption case, you can reach me using the contact information below and referencing the case ID.\
+\'a0\
+I checked the memory dump files:\
+We crashed in:\
+00dad1f4 7708aebb ntdll!RtlpAnalyzeHeapFailure+0x25b\
+00dad2d8 77033cce ntdll!RtlpAllocateHeap+0x62b\
+00dad35c 66160269 ntdll!RtlAllocateHeap+0x23a\
+00dad37c 661602d1 msvcr100!malloc+0x4b\
+00dad398 10001c93 msvcr100!operator new+0x1f\
+WARNING: Stack unwind information not available. Following frames may be wrong.\
+00dad3bc 10004a08 PDSAuth+0x1c93\
+00daf40c 10004ce2 PDSAuth!GetFilterVersion+0x1448\
+00daf41c 66239c64 PDSAuth!HttpFilterProc+0x22\
+00daf590 66239e09 filter!W3_FILTER_CONTEXT::NotifyFilters+0x153\
+00daf5c4 66234cfc filter!W3_FILTER_CONTEXT::HandleRequestStart+0x49\
+00daf75c 66235348 filter!GlobalDoWork+0x3ef\
+00daf76c 66392246 filter!CIISGlobalModule::OnGlobalPreBeginRequest+0x12\
+00daf77c 6637a67a iiscore!VIRTUAL_MODULE::GlobalDoWork+0x53\
+00daf7a0 66385953 iiscore!W3_SERVER::GlobalNotify+0x98\
+\'a0\
+So, When ISAPI filter dll, PDSAuth.dll called C/C++ new operator to access a heap address which had been corrupted/damaged in earlier time, then the entire process was crashed.\
+\'a0\
+The difficult part for heap corruption is: When the process is trying to access the damaged heap address, the crash will happen. But at that moment the function, which is responsible for damaging the heap in earlier time, had been long gone.\
+The exception code: c0000374 means STATUS_HEAP_CORRUPTION\
+\'a0\
+The real problem we have is:\
+\pard\pardeftab720\ql\qnatural
+\cf3 \cb4 Error address: 01a71890\cb1 \
+\cb4 Heap handle: 01a70000\cb1 \
+\cb4 Error type heap_failure_buffer_overrun (6)\cb1  , which means in some function had used more memory space than it originally been allocated.\
+\'a0\
+To possibly tell which function damaged heap, we can enable PageHeap for the process, which will help to detect the buffer_overrun scenario.\
+\'a0\
+Here is step:\
+1)
+\f2\fs18 \'a0\'a0\'a0\'a0\'a0
+\f1\fs30 Install 32 bit debugging tools for windows since your IIS is running in 32 bit model\
+\pard\pardeftab720\ql\qnatural
+{\field{\*\fldinst{HYPERLINK "http://msdl.microsoft.com/download/symbols/debuggers/dbg_x86_6.11.1.404.msi"}}{\fldrslt \cf5 \ul \ulc5 http://msdl.microsoft.com/download/symbols/debuggers/dbg_x86_6.11.1.404.msi}}\
+2)
+\f2\fs18 \'a0\'a0\'a0\'a0\'a0
+\f1\fs30 Run the 32 bit dos command with \'93run as administrator\'94\
+Find \'93c:\\windows\\SysWow64\\cmd.exe\'94 in windows explorer and right click mouse and \'93run as administrator\'94\
+3)
+\f2\fs18 \'a0\'a0\'a0\'a0\'a0
+\f1\fs30 Go to 32 bit debugging tools installation folder.\
+4)
+\f2\fs18 \'a0\'a0\'a0\'a0\'a0
+\f1\fs30 Enable full pageheap for w3wp.exe process\
+\'93gflags -p /enable <processname>.exe /full\'94\'a0\
+5)
+\f2\fs18 \'a0\'a0\'a0\'a0\'a0
+\f1\fs30 Then using the previous routine to create the memory dump file.\
+\'a0\
+Note: enable Full pageheap will increase the w3wp.exe memory consumption. So, we will need to make sure your machine has enough memory.\
+Here is the step to disable PageHeap: follow step 1~3, then run command: "gflags -p /disable w3wp.exe"\
+\'a0\
+Also, to further debugging into the function inside of C:\\Windows\\SysWOW64\\inetsrv\\PDSAuth.dll, we will need your developer provide the match debugging symbol .pdb file.\
+\'a0\
+Since the following dll was just created 3 days back, we are also wondering any possible new change introduced in PDSAuth.dll may cause the heap buffer overrun issue.\
+0:006> lmv m PDSAuth\
+start\'a0\'a0\'a0 end\'a0\'a0\'a0\'a0\'a0\'a0\'a0 module name\
+10000000 1000d000\'a0\'a0 PDSAuth\'a0\'a0\'a0 (export symbols)\'a0\'a0\'a0\'a0 \'a0\'a0PDSAuth.dll\
+\'a0\'a0\'a0 Loaded symbol image file: PDSAuth.dll\
+\'a0\'a0\'a0 Image path: C:\\Windows\\SysWOW64\\inetsrv\\PDSAuth.dll\
+\'a0\'a0\'a0 Image name: PDSAuth.dll\
+\'a0\'a0\'a0 \cb4 Timestamp:\'a0\'a0\'a0\'a0\'a0\'a0\'a0 Mon Dec 12 17:10:57 2011 (4EE68A01)\cb1 \
+\'a0\
+If you need any additional information or help, please feel free to call or Email me.\
+\'a0\
+Thanks.\
+\'a0\
+hui zhu\
+Senior Escalation Engineer\
+Email: {\field{\*\fldinst{HYPERLINK "mailto:huizhu@microsoft.com"}}{\fldrslt \cf5 \ul \ulc5 huizhu@microsoft.com}} \'a0\'a0\
+Phone: +1-(469)-775-8674 (Local Number)\
+Time zone: (UTC-06:00) Central Time (US and Canada)\
+Alternative Contact Information\
+Local country phone number: {\field{\*\fldinst{HYPERLINK "http://support.microsoft.com/globalenglish"}}{\fldrslt \cf5 \ul \ulc5 http://support.microsoft.com/globalenglish}}\
+Extension: 1143227\
+\'a0\
+Meeting and exceeding your expectations are my top priorities. We are interested in any feedback you might have about the service you received on this incident.\
+Manager: Ed Walters\
+Phone: +1 (469) 775-6526\
+Email: {\field{\*\fldinst{HYPERLINK "mailto:edwalt@microsoft.com"}}{\fldrslt \cf5 \ul \ulc5 edwalt@microsoft.com}}\
+\
+\page \pard\tx560\tx1120\tx1680\tx2240\tx2800\tx3360\tx3920\tx4480\tx5040\tx5600\tx6160\tx6720\ql\qnatural\pardirnatural
+
+\f0\b\fs24 \cf2 From:
+\b0 \cf3 Hui Zhu <huizhu@microsoft.com>\
+
+\b \cf2 Date:
+\b0 \cf3 December 16, 2011 2:40:06 PM EST\
+
+\b \cf2 To:
+\b0 \cf3 Barnaby Alter <ba36@nyu.edu>\
+
+\b \cf2 Subject: \cf3 RE: [REG:111121364786535] Callback:32bit ISAPI filter not working on IIS 7.5 on Server 2008 R2\
+\pard\tx560\tx1120\tx1680\tx2240\tx2800\tx3360\tx3920\tx4480\tx5040\tx5600\tx6160\tx6720\ql\qnatural\pardirnatural
+
+\b0 \cf3 \
+\pard\pardeftab720\ql\qnatural
+
+\f1\fs30 \cf6 Just back from lunch. I will call you in a few minutes.
+\f2\fs32 \cf3 \
+
+\f1\fs30 \cf6 \'a0
+\f2\fs32 \cf3 \
+\pard\pardeftab720\ql\qnatural
+
+\f3\b\fs26 \cf3 From:
+\b0  Barnaby Alter [mailto:ba36@nyu.edu] \uc0\u8232
+\b Sent:
+\b0  Friday, December 16, 2011 12:45 PM\uc0\u8232
+\b To:
+\b0  Hui Zhu\uc0\u8232
+\b Subject:
+\b0  Re: [REG:111121364786535] Callback:32bit ISAPI filter not working on IIS 7.5 on Server 2008 R2
+\f2\fs32 \
+\'a0\
+Hi Hui,\
+\'a0\
+I've enabled full heap and recompiled with the options you discussed. Also I have the pdb file on the server. How can we proceed to get more accurate information on the error from the heap?\
+\'a0\
+When I enable full heap by the way the application cannot resolve. Is it possible there is not enough memory?\
+\'a0\
+Last time when I had to send the dump files to microsoft it took over an hour and this time there are more? Is there some way I could look at the dumps and you could guide me through it or do I have to go through that long sending process again?\
+\'a0\
+Thanks,\
+\'a0\
+\pard\pardeftab720\ql\qnatural
+
+\f0\fs24 \cf3 Barnaby Alter
+\f2\fs32 \
+
+\f0\fs24 Web Development
+\f2\fs32 \
+
+\f0\fs24 Division of Libraries
+\f2\fs32 \
+
+\f0\fs24 NYU
+\f2\fs32 \
+\'a0\
+On Dec 16, 2011, at 12:10 PM, Hui Zhu wrote:\
+\uc0\u8232 \
+\pard\pardeftab720\ql\qnatural
+{\field{\*\fldinst{HYPERLINK "http://msdn.microsoft.com/en-us/library/ms524517(v=VS.90).aspx"}}{\fldrslt
+\f1\fs30 \cf5 \ul \ulc5 http://msdn.microsoft.com/en-us/library/ms524517(v=VS.90).aspx}}\
+\pard\pardeftab720\ql\qnatural
+
+\f1\fs30 \cf6 \'a0
+\f2\fs32 \cf3 \
+\pard\pardeftab720\ql\qnatural
+{\field{\*\fldinst{HYPERLINK "http://msdn.microsoft.com/en-us/library/ms525115(v=VS.90).aspx"}}{\fldrslt
+\f1\fs30 \cf5 \ul \ulc5 http://msdn.microsoft.com/en-us/library/ms525115(v=VS.90).aspx}}\
+\pard\pardeftab720\sa320\ql\qnatural
+\cf3 You can call\'a0
+\b AllocMem
+\b0 \'a0as many times as your code requires, but you cannot flush the\'a0
+\b AllocMem
+\b0 \'a0buffers. IIS maintains a list of allocated memory blocks created in the filter context and frees them after a SF_NOTIFY_END_OF_NET_SESSION notification. This means that the lifespan of\'a0
+\b AllocMem
+\b0 \'a0memory blocks is associated with the connection to the client, not with a particular request. If you are allocating a lot of memory with a Keep-Alive connection, then none of those blocks will be freed until the client is no longer connected.\
+\pard\pardeftab720\ql\qnatural
+
+\f1\fs30 \cf6 \'a0
+\f2\fs32 \cf3 \
+
+\f1\fs30 \cf6 \'a0
+\f2\fs32 \cf3 \
+
+\f1\fs30 \cf6 \'a0
+\f2\fs32 \cf3 \
+
+\f1\fs30 \cf6 \'a0
+\f2\fs32 \cf3 \
+\pard\pardeftab720\ql\qnatural
+
+\f3\b\fs26 \cf3 From:
+\b0 \'a0Barnaby Alter {\field{\*\fldinst{HYPERLINK "mailto:%5Bmailto:ba36@nyu.edu%5D"}}{\fldrslt \cf5 \ul \ulc5 [mailto:ba36@nyu.edu]}}\'a0\uc0\u8232
+\b Sent:
+\b0 \'a0Friday, December 16, 2011 10:47 AM\uc0\u8232
+\b To:
+\b0 \'a0Hui Zhu\uc0\u8232
+\b Cc:
+\b0 \'a0{\field{\*\fldinst{HYPERLINK "mailto:sys.web@library.nyu.edu"}}{\fldrslt \cf5 \ul \ulc5 sys.web@library.nyu.edu}}\uc0\u8232
+\b Subject:
+\b0 \'a0Re: [REG:111121364786535] Callback:32bit ISAPI filter not working on IIS 7.5 on Server 2008 R2
+\f2\fs32 \
+\'a0\
+Hi Hui,\
+\'a0\
+Thanks for getting back to me with this information. I will follow your debugging information provided below at the earliest chance I have.\
+\'a0\
+I last recompiled the program on Dec 12 with some changes to see if I could get it to work in the new environment, but this change was made after already getting the crashing errors. I can revert it to pre-changes so we can have the same application that worked on the previous environment.\'a0\
+\'a0\
+If there is heap corruption caused by the program, how would one go about "uncorrupting" the heap?\
+\'a0\
+Thanks,\
+\'a0\
+\pard\pardeftab720\ql\qnatural
+
+\f0\fs24 \cf3 Barnaby Alter
+\f2\fs32 \
+
+\f0\fs24 Web Development
+\f2\fs32 \
+
+\f0\fs24 Division of Libraries
+\f2\fs32 \
+
+\f0\fs24 NYU
+\f2\fs32 \
+\'a0\
+On Dec 16, 2011, at 10:46 AM, Hui Zhu wrote:\
+\uc0\u8232 \u8232 \
+\pard\pardeftab720\ql\qnatural
+
+\f1\fs30 \cf6 Hi Barnaby,
+\f2\fs32 \cf3 \
+
+\f1\fs30 \cf6 \'a0
+\f2\fs32 \cf3 \
+
+\f1\fs30 \cf6 Good morning! If you need any additional information on our debugging analysis /action plan, please feel free to call or Email me.
+\f2\fs32 \cf3 \
+
+\f1\fs30 \cf6 \'a0
+\f2\fs32 \cf3 \
+
+\f1\fs30 \cf6 Thanks.
+\f2\fs32 \cf3 \
+
+\f1\fs30 \cf6 \'a0
+\f2\fs32 \cf3 \
+
+\f1\fs30 \cf6 hui zhu
+\f2\fs32 \cf3 \
+
+\f1\fs30 \cf6 Senior Escalation Engineer
+\f2\fs32 \cf3 \
+
+\f1\fs30 \cf6 Email:\'a0{\field{\*\fldinst{HYPERLINK "mailto:huizhu@microsoft.com"}}{\fldrslt \cf5 \ul \ulc5 huizhu@microsoft.com}}\'a0\'a0
+\f2\fs32 \cf3 \
+
+\f1\fs30 \cf6 Phone: +1-(469)-775-8674 (Local Number)
+\f2\fs32 \cf3 \
+
+\f1\fs30 \cf6 Time zone: (UTC-06:00) Central Time (US and Canada)
+\f2\fs32 \cf3 \
+
+\f1\fs30 \cf6 Alternative Contact Information
+\f2\fs32 \cf3 \
+
+\f1\fs30 \cf6 Local country phone number:\'a0{\field{\*\fldinst{HYPERLINK "http://support.microsoft.com/globalenglish"}}{\fldrslt \cf5 \ul \ulc5 http://support.microsoft.com/globalenglish}}
+\f2\fs32 \cf3 \
+
+\f1\fs30 \cf6 Extension: 1143227
+\f2\fs32 \cf3 \
+
+\f1\fs30 \cf6 \'a0
+\f2\fs32 \cf3 \
+
+\f1\fs30 \cf6 Meeting and exceeding your expectations are my top priorities. We are interested in any feedback you might have about the service you received on this incident.
+\f2\fs32 \cf3 \
+
+\f1\fs30 \cf6 Manager: Ed Walters
+\f2\fs32 \cf3 \
+
+\f1\fs30 \cf6 Phone: +1 (469) 775-6526
+\f2\fs32 \cf3 \
+
+\f1\fs30 \cf6 Email:\'a0{\field{\*\fldinst{HYPERLINK "mailto:edwalt@microsoft.com"}}{\fldrslt \cf5 \ul \ulc5 edwalt@microsoft.com}}
+\f2\fs32 \cf3 \
+
+\f1\fs30 \cf6 \'a0
+\f2\fs32 \cf3 \
+\pard\pardeftab720\ql\qnatural
+
+\f3\b\fs26 \cf3 From:
+\b0 \'a0Hui Zhu\'a0\uc0\u8232
+\b Sent:
+\b0 \'a0Thursday, December 15, 2011 7:23 PM\uc0\u8232
+\b To:
+\b0 \'a0{\field{\*\fldinst{HYPERLINK "mailto:'ba36@nyu.edu"}}{\fldrslt \cf5 \ul \ulc5 'ba36@nyu.edu}}';\'a0{\field{\*\fldinst{HYPERLINK "mailto:'sys.web@library.nyu.edu"}}{\fldrslt \cf5 \ul \ulc5 'sys.web@library.nyu.edu}}'\uc0\u8232
+\b Cc:
+\b0 \'a0MSSolve Case Email\uc0\u8232
+\b Subject:
+\b0 \'a0[REG:111121364786535] Callback:32bit ISAPI filter not working on IIS 7.5 on Server 2008 R2
+\f2\fs32 \
+\pard\pardeftab720\ql\qnatural
+
+\f1\fs30 \cf3 \'a0
+\f2\fs32 \
+
+\f1\fs30 Hi Barnaby,
+\f2\fs32 \
+
+\f1\fs30 \'a0
+\f2\fs32 \
+
+\f1\fs30 Thank you for choosing Microsoft Dev Support. My name is Hugh Zhu and I am the escalation engineer from HTTP protocol team who will continue working with you on this ISAPI heap corruption case, you can reach me using the contact information below and referencing the case ID.
+\f2\fs32 \
+
+\f1\fs30 \'a0
+\f2\fs32 \
+
+\f1\fs30 I checked the memory dump files:
+\f2\fs32 \
+
+\f1\fs30 We crashed in:
+\f2\fs32 \
+
+\f1\fs30 00dad1f4 7708aebb ntdll!RtlpAnalyzeHeapFailure+0x25b
+\f2\fs32 \
+
+\f1\fs30 00dad2d8 77033cce ntdll!RtlpAllocateHeap+0x62b
+\f2\fs32 \
+
+\f1\fs30 00dad35c 66160269 ntdll!RtlAllocateHeap+0x23a
+\f2\fs32 \
+
+\f1\fs30 00dad37c 661602d1 msvcr100!malloc+0x4b
+\f2\fs32 \
+
+\f1\fs30 00dad398 10001c93 msvcr100!operator new+0x1f
+\f2\fs32 \
+
+\f1\fs30 WARNING: Stack unwind information not available. Following frames may be wrong.
+\f2\fs32 \
+
+\f1\fs30 00dad3bc 10004a08 PDSAuth+0x1c93
+\f2\fs32 \
+
+\f1\fs30 00daf40c 10004ce2 PDSAuth!GetFilterVersion+0x1448
+\f2\fs32 \
+
+\f1\fs30 00daf41c 66239c64 PDSAuth!HttpFilterProc+0x22
+\f2\fs32 \
+
+\f1\fs30 00daf590 66239e09 filter!W3_FILTER_CONTEXT::NotifyFilters+0x153
+\f2\fs32 \
+
+\f1\fs30 00daf5c4 66234cfc filter!W3_FILTER_CONTEXT::HandleRequestStart+0x49
+\f2\fs32 \
+
+\f1\fs30 00daf75c 66235348 filter!GlobalDoWork+0x3ef
+\f2\fs32 \
+
+\f1\fs30 00daf76c 66392246 filter!CIISGlobalModule::OnGlobalPreBeginRequest+0x12
+\f2\fs32 \
+
+\f1\fs30 00daf77c 6637a67a iiscore!VIRTUAL_MODULE::GlobalDoWork+0x53
+\f2\fs32 \
+
+\f1\fs30 00daf7a0 66385953 iiscore!W3_SERVER::GlobalNotify+0x98
+\f2\fs32 \
+
+\f1\fs30 \'a0
+\f2\fs32 \
+
+\f1\fs30 So, When ISAPI filter dll, PDSAuth.dll called C/C++ new operator to access a heap address which had been corrupted/damaged in earlier time, then the entire process was crashed.
+\f2\fs32 \
+
+\f1\fs30 \'a0
+\f2\fs32 \
+
+\f1\fs30 The difficult part for heap corruption is: When the process is trying to access the damaged heap address, the crash will happen. But at that moment the function, which is responsible for damaging the heap in earlier time, had been long gone.
+\f2\fs32 \
+
+\f1\fs30 The exception code: c0000374 means STATUS_HEAP_CORRUPTION
+\f2\fs32 \
+
+\f1\fs30 \'a0
+\f2\fs32 \
+
+\f1\fs30 The real problem we have is:
+\f2\fs32 \
+\pard\pardeftab720\ql\qnatural
+
+\f1\fs30 \cf3 \cb4 Error address: 01a71890
+\f2\fs32 \cb1 \
+
+\f1\fs30 \cb4 Heap handle: 01a70000
+\f2\fs32 \cb1 \
+
+\f1\fs30 \cb4 Error type heap_failure_buffer_overrun (6)\cb1 \'a0, which means in some function had used more memory space than it originally been allocated.
+\f2\fs32 \
+\pard\pardeftab720\ql\qnatural
+
+\f1\fs30 \cf3 \'a0
+\f2\fs32 \
+
+\f1\fs30 To possibly tell which function damaged heap, we can enable PageHeap for the process, which will help to detect the buffer_overrun scenario.
+\f2\fs32 \
+
+\f1\fs30 \'a0
+\f2\fs32 \
+
+\f1\fs30 Here is step:
+\f2\fs32 \
+
+\f1\fs30 1)
+\f2\fs18 \'a0\'a0\'a0\'a0\'a0\'a0
+\f1\fs30 Install 32 bit debugging tools for windows since your IIS is running in 32 bit model
+\f2\fs32 \
+\pard\pardeftab720\ql\qnatural
+{\field{\*\fldinst{HYPERLINK "http://msdl.microsoft.com/download/symbols/debuggers/dbg_x86_6.11.1.404.msi"}}{\fldrslt
+\f1\fs30 \cf5 \ul \ulc5 http://msdl.microsoft.com/download/symbols/debuggers/dbg_x86_6.11.1.404.msi}}\
+\pard\pardeftab720\ql\qnatural
+
+\f1\fs30 \cf3 2)
+\f2\fs18 \'a0\'a0\'a0\'a0\'a0\'a0
+\f1\fs30 Run the 32 bit dos command with \'93run as administrator\'94
+\f2\fs32 \
+
+\f1\fs30 Find \'93c:\\windows\\SysWow64\\cmd.exe\'94 in windows explorer and right click mouse and \'93run as administrator\'94
+\f2\fs32 \
+
+\f1\fs30 3)
+\f2\fs18 \'a0\'a0\'a0\'a0\'a0\'a0
+\f1\fs30 Go to 32 bit debugging tools installation folder.
+\f2\fs32 \
+
+\f1\fs30 4)
+\f2\fs18 \'a0\'a0\'a0\'a0\'a0\'a0
+\f1\fs30 Enable full pageheap for w3wp.exe process
+\f2\fs32 \
+
+\f1\fs30 \'93gflags -p /enable <processname>.exe /full\'94\'a0
+\f2\fs32 \
+
+\f1\fs30 5)
+\f2\fs18 \'a0\'a0\'a0\'a0\'a0\'a0
+\f1\fs30 Then using the previous routine to create the memory dump file.
+\f2\fs32 \
+
+\f1\fs30 \'a0
+\f2\fs32 \
+
+\f1\fs30 Note: enable Full pageheap will increase the w3wp.exe memory consumption. So, we will need to make sure your machine has enough memory.
+\f2\fs32 \
+
+\f1\fs30 Here is the step to disable PageHeap: follow step 1~3, then run command: "gflags -p /disable w3wp.exe"
+\f2\fs32 \
+
+\f1\fs30 \'a0
+\f2\fs32 \
+
+\f1\fs30 Also, to further debugging into the function inside of C:\\Windows\\SysWOW64\\inetsrv\\PDSAuth.dll, we will need your developer provide the match debugging symbol .pdb file.
+\f2\fs32 \
+
+\f1\fs30 \'a0
+\f2\fs32 \
+
+\f1\fs30 Since the following dll was just created 3 days back, we are also wondering any possible new change introduced in PDSAuth.dll may cause the heap buffer overrun issue.
+\f2\fs32 \
+
+\f1\fs30 0:006> lmv m PDSAuth
+\f2\fs32 \
+
+\f1\fs30 start\'a0\'a0\'a0 end\'a0\'a0\'a0\'a0\'a0\'a0\'a0 module name
+\f2\fs32 \
+
+\f1\fs30 10000000 1000d000\'a0\'a0 PDSAuth\'a0\'a0\'a0 (export symbols)\'a0\'a0\'a0\'a0 \'a0\'a0PDSAuth.dll
+\f2\fs32 \
+
+\f1\fs30 \'a0\'a0\'a0 Loaded symbol image file: PDSAuth.dll
+\f2\fs32 \
+
+\f1\fs30 \'a0\'a0\'a0 Image path: C:\\Windows\\SysWOW64\\inetsrv\\PDSAuth.dll
+\f2\fs32 \
+
+\f1\fs30 \'a0\'a0\'a0 Image name: PDSAuth.dll
+\f2\fs32 \
+
+\f1\fs30 \'a0\'a0\'a0\'a0\cb4 Timestamp:\'a0\'a0\'a0\'a0\'a0\'a0\'a0 Mon Dec 12 17:10:57 2011 (4EE68A01)
+\f2\fs32 \cb1 \
+
+\f1\fs30 \'a0
+\f2\fs32 \
+
+\f1\fs30 If you need any additional information or help, please feel free to call or Email me.
+\f2\fs32 \
+
+\f1\fs30 \'a0
+\f2\fs32 \
+
+\f1\fs30 Thanks.
+\f2\fs32 \
+
+\f1\fs30 \'a0
+\f2\fs32 \
+
+\f1\fs30 hui zhu
+\f2\fs32 \
+
+\f1\fs30 Senior Escalation Engineer
+\f2\fs32 \
+
+\f1\fs30 Email:\'a0{\field{\*\fldinst{HYPERLINK "mailto:huizhu@microsoft.com"}}{\fldrslt \cf5 \ul \ulc5 huizhu@microsoft.com}}\'a0\'a0\'a0
+\f2\fs32 \
+
+\f1\fs30 Phone: +1-(469)-775-8674 (Local Number)
+\f2\fs32 \
+
+\f1\fs30 Time zone: (UTC-06:00) Central Time (US and Canada)
+\f2\fs32 \
+
+\f1\fs30 Alternative Contact Information
+\f2\fs32 \
+
+\f1\fs30 Local country phone number:\'a0{\field{\*\fldinst{HYPERLINK "http://support.microsoft.com/globalenglish"}}{\fldrslt \cf5 \ul \ulc5 http://support.microsoft.com/globalenglish}}
+\f2\fs32 \
+
+\f1\fs30 Extension: 1143227
+\f2\fs32 \
+
+\f1\fs30 \'a0
+\f2\fs32 \
+
+\f1\fs30 Meeting and exceeding your expectations are my top priorities. We are interested in any feedback you might have about the service you received on this incident.
+\f2\fs32 \
+
+\f1\fs30 Manager: Ed Walters
+\f2\fs32 \
+
+\f1\fs30 Phone: +1 (469) 775-6526
+\f2\fs32 \
+
+\f1\fs30 Email:\'a0{\field{\*\fldinst{HYPERLINK "mailto:edwalt@microsoft.com"}}{\fldrslt \cf5 \ul \ulc5 edwalt@microsoft.com}}
+\f2\fs32 \
+\'a0\
+\'a0\
+\
+\page \pard\tx560\tx1120\tx1680\tx2240\tx2800\tx3360\tx3920\tx4480\tx5040\tx5600\tx6160\tx6720\ql\qnatural\pardirnatural
+
+\f0\b\fs24 \cf2 From:
+\b0 \cf3 Hui Zhu <huizhu@microsoft.com>\
+
+\b \cf2 Date:
+\b0 \cf3 December 16, 2011 3:21:12 PM EST\
+
+\b \cf2 To:
+\b0 \cf3 Barnaby Alter <ba36@nyu.edu>\
+
+\b \cf2 Subject: \cf3 RE: [REG:111121364786535] Callback:32bit ISAPI filter not working on IIS 7.5 on Server 2008 R2\
+\pard\tx560\tx1120\tx1680\tx2240\tx2800\tx3360\tx3920\tx4480\tx5040\tx5600\tx6160\tx6720\ql\qnatural\pardirnatural
+
+\b0 \cf3 \
+\pard\pardeftab720\ql\qnatural
+
+\f1\fs30 \cf6 gflags -p /enable w3wp.exe /dlls test_dll1.dll /full
+\f2\fs32 \cf3 \
+
+\f1\fs30 \cf6 \'a0
+\f2\fs32 \cf3 \
+\pard\pardeftab720\ql\qnatural
+
+\f3\b\fs26 \cf3 From:
+\b0  Barnaby Alter [mailto:ba36@nyu.edu] \uc0\u8232
+\b Sent:
+\b0  Friday, December 16, 2011 12:45 PM\uc0\u8232
+\b To:
+\b0  Hui Zhu\uc0\u8232
+\b Subject:
+\b0  Re: [REG:111121364786535] Callback:32bit ISAPI filter not working on IIS 7.5 on Server 2008 R2
+\f2\fs32 \
+\'a0\
+Hi Hui,\
+\'a0\
+I've enabled full heap and recompiled with the options you discussed. Also I have the pdb file on the server. How can we proceed to get more accurate information on the error from the heap?\
+\'a0\
+When I enable full heap by the way the application cannot resolve. Is it possible there is not enough memory?\
+\'a0\
+Last time when I had to send the dump files to microsoft it took over an hour and this time there are more? Is there some way I could look at the dumps and you could guide me through it or do I have to go through that long sending process again?\
+\'a0\
+Thanks,\
+\'a0\
+\pard\pardeftab720\ql\qnatural
+
+\f0\fs24 \cf3 Barnaby Alter
+\f2\fs32 \
+
+\f0\fs24 Web Development
+\f2\fs32 \
+
+\f0\fs24 Division of Libraries
+\f2\fs32 \
+
+\f0\fs24 NYU
+\f2\fs32 \
+\'a0\
+On Dec 16, 2011, at 12:10 PM, Hui Zhu wrote:\
+\uc0\u8232 \
+\pard\pardeftab720\ql\qnatural
+{\field{\*\fldinst{HYPERLINK "http://msdn.microsoft.com/en-us/library/ms524517(v=VS.90).aspx"}}{\fldrslt
+\f1\fs30 \cf5 \ul \ulc5 http://msdn.microsoft.com/en-us/library/ms524517(v=VS.90).aspx}}\
+\pard\pardeftab720\ql\qnatural
+
+\f1\fs30 \cf6 \'a0
+\f2\fs32 \cf3 \
+\pard\pardeftab720\ql\qnatural
+{\field{\*\fldinst{HYPERLINK "http://msdn.microsoft.com/en-us/library/ms525115(v=VS.90).aspx"}}{\fldrslt
+\f1\fs30 \cf5 \ul \ulc5 http://msdn.microsoft.com/en-us/library/ms525115(v=VS.90).aspx}}\
+\pard\pardeftab720\sa320\ql\qnatural
+\cf3 You can call\'a0
+\b AllocMem
+\b0 \'a0as many times as your code requires, but you cannot flush the\'a0
+\b AllocMem
+\b0 \'a0buffers. IIS maintains a list of allocated memory blocks created in the filter context and frees them after a SF_NOTIFY_END_OF_NET_SESSION notification. This means that the lifespan of\'a0
+\b AllocMem
+\b0 \'a0memory blocks is associated with the connection to the client, not with a particular request. If you are allocating a lot of memory with a Keep-Alive connection, then none of those blocks will be freed until the client is no longer connected.\
+\pard\pardeftab720\ql\qnatural
+
+\f1\fs30 \cf6 \'a0
+\f2\fs32 \cf3 \
+
+\f1\fs30 \cf6 \'a0
+\f2\fs32 \cf3 \
+
+\f1\fs30 \cf6 \'a0
+\f2\fs32 \cf3 \
+
+\f1\fs30 \cf6 \'a0
+\f2\fs32 \cf3 \
+\pard\pardeftab720\ql\qnatural
+
+\f3\b\fs26 \cf3 From:
+\b0 \'a0Barnaby Alter {\field{\*\fldinst{HYPERLINK "mailto:%5Bmailto:ba36@nyu.edu%5D"}}{\fldrslt \cf5 \ul \ulc5 [mailto:ba36@nyu.edu]}}\'a0\uc0\u8232
+\b Sent:
+\b0 \'a0Friday, December 16, 2011 10:47 AM\uc0\u8232
+\b To:
+\b0 \'a0Hui Zhu\uc0\u8232
+\b Cc:
+\b0 \'a0{\field{\*\fldinst{HYPERLINK "mailto:sys.web@library.nyu.edu"}}{\fldrslt \cf5 \ul \ulc5 sys.web@library.nyu.edu}}\uc0\u8232
+\b Subject:
+\b0 \'a0Re: [REG:111121364786535] Callback:32bit ISAPI filter not working on IIS 7.5 on Server 2008 R2
+\f2\fs32 \
+\'a0\
+Hi Hui,\
+\'a0\
+Thanks for getting back to me with this information. I will follow your debugging information provided below at the earliest chance I have.\
+\'a0\
+I last recompiled the program on Dec 12 with some changes to see if I could get it to work in the new environment, but this change was made after already getting the crashing errors. I can revert it to pre-changes so we can have the same application that worked on the previous environment.\'a0\
+\'a0\
+If there is heap corruption caused by the program, how would one go about "uncorrupting" the heap?\
+\'a0\
+Thanks,\
+\'a0\
+\pard\pardeftab720\ql\qnatural
+
+\f0\fs24 \cf3 Barnaby Alter
+\f2\fs32 \
+
+\f0\fs24 Web Development
+\f2\fs32 \
+
+\f0\fs24 Division of Libraries
+\f2\fs32 \
+
+\f0\fs24 NYU
+\f2\fs32 \
+\'a0\
+On Dec 16, 2011, at 10:46 AM, Hui Zhu wrote:\
+\uc0\u8232 \u8232 \
+\pard\pardeftab720\ql\qnatural
+
+\f1\fs30 \cf6 Hi Barnaby,
+\f2\fs32 \cf3 \
+
+\f1\fs30 \cf6 \'a0
+\f2\fs32 \cf3 \
+
+\f1\fs30 \cf6 Good morning! If you need any additional information on our debugging analysis /action plan, please feel free to call or Email me.
+\f2\fs32 \cf3 \
+
+\f1\fs30 \cf6 \'a0
+\f2\fs32 \cf3 \
+
+\f1\fs30 \cf6 Thanks.
+\f2\fs32 \cf3 \
+
+\f1\fs30 \cf6 \'a0
+\f2\fs32 \cf3 \
+
+\f1\fs30 \cf6 hui zhu
+\f2\fs32 \cf3 \
+
+\f1\fs30 \cf6 Senior Escalation Engineer
+\f2\fs32 \cf3 \
+
+\f1\fs30 \cf6 Email:\'a0{\field{\*\fldinst{HYPERLINK "mailto:huizhu@microsoft.com"}}{\fldrslt \cf5 \ul \ulc5 huizhu@microsoft.com}}\'a0\'a0
+\f2\fs32 \cf3 \
+
+\f1\fs30 \cf6 Phone: +1-(469)-775-8674 (Local Number)
+\f2\fs32 \cf3 \
+
+\f1\fs30 \cf6 Time zone: (UTC-06:00) Central Time (US and Canada)
+\f2\fs32 \cf3 \
+
+\f1\fs30 \cf6 Alternative Contact Information
+\f2\fs32 \cf3 \
+
+\f1\fs30 \cf6 Local country phone number:\'a0{\field{\*\fldinst{HYPERLINK "http://support.microsoft.com/globalenglish"}}{\fldrslt \cf5 \ul \ulc5 http://support.microsoft.com/globalenglish}}
+\f2\fs32 \cf3 \
+
+\f1\fs30 \cf6 Extension: 1143227
+\f2\fs32 \cf3 \
+
+\f1\fs30 \cf6 \'a0
+\f2\fs32 \cf3 \
+
+\f1\fs30 \cf6 Meeting and exceeding your expectations are my top priorities. We are interested in any feedback you might have about the service you received on this incident.
+\f2\fs32 \cf3 \
+
+\f1\fs30 \cf6 Manager: Ed Walters
+\f2\fs32 \cf3 \
+
+\f1\fs30 \cf6 Phone: +1 (469) 775-6526
+\f2\fs32 \cf3 \
+
+\f1\fs30 \cf6 Email:\'a0{\field{\*\fldinst{HYPERLINK "mailto:edwalt@microsoft.com"}}{\fldrslt \cf5 \ul \ulc5 edwalt@microsoft.com}}
+\f2\fs32 \cf3 \
+
+\f1\fs30 \cf6 \'a0
+\f2\fs32 \cf3 \
+\pard\pardeftab720\ql\qnatural
+
+\f3\b\fs26 \cf3 From:
+\b0 \'a0Hui Zhu\'a0\uc0\u8232
+\b Sent:
+\b0 \'a0Thursday, December 15, 2011 7:23 PM\uc0\u8232
+\b To:
+\b0 \'a0{\field{\*\fldinst{HYPERLINK "mailto:'ba36@nyu.edu"}}{\fldrslt \cf5 \ul \ulc5 'ba36@nyu.edu}}';\'a0{\field{\*\fldinst{HYPERLINK "mailto:'sys.web@library.nyu.edu"}}{\fldrslt \cf5 \ul \ulc5 'sys.web@library.nyu.edu}}'\uc0\u8232
+\b Cc:
+\b0 \'a0MSSolve Case Email\uc0\u8232
+\b Subject:
+\b0 \'a0[REG:111121364786535] Callback:32bit ISAPI filter not working on IIS 7.5 on Server 2008 R2
+\f2\fs32 \
+\pard\pardeftab720\ql\qnatural
+
+\f1\fs30 \cf3 \'a0
+\f2\fs32 \
+
+\f1\fs30 Hi Barnaby,
+\f2\fs32 \
+
+\f1\fs30 \'a0
+\f2\fs32 \
+
+\f1\fs30 Thank you for choosing Microsoft Dev Support. My name is Hugh Zhu and I am the escalation engineer from HTTP protocol team who will continue working with you on this ISAPI heap corruption case, you can reach me using the contact information below and referencing the case ID.
+\f2\fs32 \
+
+\f1\fs30 \'a0
+\f2\fs32 \
+
+\f1\fs30 I checked the memory dump files:
+\f2\fs32 \
+
+\f1\fs30 We crashed in:
+\f2\fs32 \
+
+\f1\fs30 00dad1f4 7708aebb ntdll!RtlpAnalyzeHeapFailure+0x25b
+\f2\fs32 \
+
+\f1\fs30 00dad2d8 77033cce ntdll!RtlpAllocateHeap+0x62b
+\f2\fs32 \
+
+\f1\fs30 00dad35c 66160269 ntdll!RtlAllocateHeap+0x23a
+\f2\fs32 \
+
+\f1\fs30 00dad37c 661602d1 msvcr100!malloc+0x4b
+\f2\fs32 \
+
+\f1\fs30 00dad398 10001c93 msvcr100!operator new+0x1f
+\f2\fs32 \
+
+\f1\fs30 WARNING: Stack unwind information not available. Following frames may be wrong.
+\f2\fs32 \
+
+\f1\fs30 00dad3bc 10004a08 PDSAuth+0x1c93
+\f2\fs32 \
+
+\f1\fs30 00daf40c 10004ce2 PDSAuth!GetFilterVersion+0x1448
+\f2\fs32 \
+
+\f1\fs30 00daf41c 66239c64 PDSAuth!HttpFilterProc+0x22
+\f2\fs32 \
+
+\f1\fs30 00daf590 66239e09 filter!W3_FILTER_CONTEXT::NotifyFilters+0x153
+\f2\fs32 \
+
+\f1\fs30 00daf5c4 66234cfc filter!W3_FILTER_CONTEXT::HandleRequestStart+0x49
+\f2\fs32 \
+
+\f1\fs30 00daf75c 66235348 filter!GlobalDoWork+0x3ef
+\f2\fs32 \
+
+\f1\fs30 00daf76c 66392246 filter!CIISGlobalModule::OnGlobalPreBeginRequest+0x12
+\f2\fs32 \
+
+\f1\fs30 00daf77c 6637a67a iiscore!VIRTUAL_MODULE::GlobalDoWork+0x53
+\f2\fs32 \
+
+\f1\fs30 00daf7a0 66385953 iiscore!W3_SERVER::GlobalNotify+0x98
+\f2\fs32 \
+
+\f1\fs30 \'a0
+\f2\fs32 \
+
+\f1\fs30 So, When ISAPI filter dll, PDSAuth.dll called C/C++ new operator to access a heap address which had been corrupted/damaged in earlier time, then the entire process was crashed.
+\f2\fs32 \
+
+\f1\fs30 \'a0
+\f2\fs32 \
+
+\f1\fs30 The difficult part for heap corruption is: When the process is trying to access the damaged heap address, the crash will happen. But at that moment the function, which is responsible for damaging the heap in earlier time, had been long gone.
+\f2\fs32 \
+
+\f1\fs30 The exception code: c0000374 means STATUS_HEAP_CORRUPTION
+\f2\fs32 \
+
+\f1\fs30 \'a0
+\f2\fs32 \
+
+\f1\fs30 The real problem we have is:
+\f2\fs32 \
+\pard\pardeftab720\ql\qnatural
+
+\f1\fs30 \cf3 \cb4 Error address: 01a71890
+\f2\fs32 \cb1 \
+
+\f1\fs30 \cb4 Heap handle: 01a70000
+\f2\fs32 \cb1 \
+
+\f1\fs30 \cb4 Error type heap_failure_buffer_overrun (6)\cb1 \'a0, which means in some function had used more memory space than it originally been allocated.
+\f2\fs32 \
+\pard\pardeftab720\ql\qnatural
+
+\f1\fs30 \cf3 \'a0
+\f2\fs32 \
+
+\f1\fs30 To possibly tell which function damaged heap, we can enable PageHeap for the process, which will help to detect the buffer_overrun scenario.
+\f2\fs32 \
+
+\f1\fs30 \'a0
+\f2\fs32 \
+
+\f1\fs30 Here is step:
+\f2\fs32 \
+
+\f1\fs30 1)
+\f2\fs18 \'a0\'a0\'a0\'a0\'a0\'a0
+\f1\fs30 Install 32 bit debugging tools for windows since your IIS is running in 32 bit model
+\f2\fs32 \
+\pard\pardeftab720\ql\qnatural
+{\field{\*\fldinst{HYPERLINK "http://msdl.microsoft.com/download/symbols/debuggers/dbg_x86_6.11.1.404.msi"}}{\fldrslt
+\f1\fs30 \cf5 \ul \ulc5 http://msdl.microsoft.com/download/symbols/debuggers/dbg_x86_6.11.1.404.msi}}\
+\pard\pardeftab720\ql\qnatural
+
+\f1\fs30 \cf3 2)
+\f2\fs18 \'a0\'a0\'a0\'a0\'a0\'a0
+\f1\fs30 Run the 32 bit dos command with \'93run as administrator\'94
+\f2\fs32 \
+
+\f1\fs30 Find \'93c:\\windows\\SysWow64\\cmd.exe\'94 in windows explorer and right click mouse and \'93run as administrator\'94
+\f2\fs32 \
+
+\f1\fs30 3)
+\f2\fs18 \'a0\'a0\'a0\'a0\'a0\'a0
+\f1\fs30 Go to 32 bit debugging tools installation folder.
+\f2\fs32 \
+
+\f1\fs30 4)
+\f2\fs18 \'a0\'a0\'a0\'a0\'a0\'a0
+\f1\fs30 Enable full pageheap for w3wp.exe process
+\f2\fs32 \
+
+\f1\fs30 \'93gflags -p /enable <processname>.exe /full\'94\'a0
+\f2\fs32 \
+
+\f1\fs30 5)
+\f2\fs18 \'a0\'a0\'a0\'a0\'a0\'a0
+\f1\fs30 Then using the previous routine to create the memory dump file.
+\f2\fs32 \
+
+\f1\fs30 \'a0
+\f2\fs32 \
+
+\f1\fs30 Note: enable Full pageheap will increase the w3wp.exe memory consumption. So, we will need to make sure your machine has enough memory.
+\f2\fs32 \
+
+\f1\fs30 Here is the step to disable PageHeap: follow step 1~3, then run command: "gflags -p /disable w3wp.exe"
+\f2\fs32 \
+
+\f1\fs30 \'a0
+\f2\fs32 \
+
+\f1\fs30 Also, to further debugging into the function inside of C:\\Windows\\SysWOW64\\inetsrv\\PDSAuth.dll, we will need your developer provide the match debugging symbol .pdb file.
+\f2\fs32 \
+
+\f1\fs30 \'a0
+\f2\fs32 \
+
+\f1\fs30 Since the following dll was just created 3 days back, we are also wondering any possible new change introduced in PDSAuth.dll may cause the heap buffer overrun issue.
+\f2\fs32 \
+
+\f1\fs30 0:006> lmv m PDSAuth
+\f2\fs32 \
+
+\f1\fs30 start\'a0\'a0\'a0 end\'a0\'a0\'a0\'a0\'a0\'a0\'a0 module name
+\f2\fs32 \
+
+\f1\fs30 10000000 1000d000\'a0\'a0 PDSAuth\'a0\'a0\'a0 (export symbols)\'a0\'a0\'a0\'a0 \'a0\'a0PDSAuth.dll
+\f2\fs32 \
+
+\f1\fs30 \'a0\'a0\'a0 Loaded symbol image file: PDSAuth.dll
+\f2\fs32 \
+
+\f1\fs30 \'a0\'a0\'a0 Image path: C:\\Windows\\SysWOW64\\inetsrv\\PDSAuth.dll
+\f2\fs32 \
+
+\f1\fs30 \'a0\'a0\'a0 Image name: PDSAuth.dll
+\f2\fs32 \
+
+\f1\fs30 \'a0\'a0\'a0\'a0\cb4 Timestamp:\'a0\'a0\'a0\'a0\'a0\'a0\'a0 Mon Dec 12 17:10:57 2011 (4EE68A01)
+\f2\fs32 \cb1 \
+
+\f1\fs30 \'a0
+\f2\fs32 \
+
+\f1\fs30 If you need any additional information or help, please feel free to call or Email me.
+\f2\fs32 \
+
+\f1\fs30 \'a0
+\f2\fs32 \
+
+\f1\fs30 Thanks.
+\f2\fs32 \
+
+\f1\fs30 \'a0
+\f2\fs32 \
+
+\f1\fs30 hui zhu
+\f2\fs32 \
+
+\f1\fs30 Senior Escalation Engineer
+\f2\fs32 \
+
+\f1\fs30 Email:\'a0{\field{\*\fldinst{HYPERLINK "mailto:huizhu@microsoft.com"}}{\fldrslt \cf5 \ul \ulc5 huizhu@microsoft.com}}\'a0\'a0\'a0
+\f2\fs32 \
+
+\f1\fs30 Phone: +1-(469)-775-8674 (Local Number)
+\f2\fs32 \
+
+\f1\fs30 Time zone: (UTC-06:00) Central Time (US and Canada)
+\f2\fs32 \
+
+\f1\fs30 Alternative Contact Information
+\f2\fs32 \
+
+\f1\fs30 Local country phone number:\'a0{\field{\*\fldinst{HYPERLINK "http://support.microsoft.com/globalenglish"}}{\fldrslt \cf5 \ul \ulc5 http://support.microsoft.com/globalenglish}}
+\f2\fs32 \
+
+\f1\fs30 Extension: 1143227
+\f2\fs32 \
+
+\f1\fs30 \'a0
+\f2\fs32 \
+
+\f1\fs30 Meeting and exceeding your expectations are my top priorities. We are interested in any feedback you might have about the service you received on this incident.
+\f2\fs32 \
+
+\f1\fs30 Manager: Ed Walters
+\f2\fs32 \
+
+\f1\fs30 Phone: +1 (469) 775-6526
+\f2\fs32 \
+
+\f1\fs30 Email:\'a0{\field{\*\fldinst{HYPERLINK "mailto:edwalt@microsoft.com"}}{\fldrslt \cf5 \ul \ulc5 edwalt@microsoft.com}}
+\f2\fs32 \
+\'a0\
+\'a0\
+\
+\page \pard\tx560\tx1120\tx1680\tx2240\tx2800\tx3360\tx3920\tx4480\tx5040\tx5600\tx6160\tx6720\ql\qnatural\pardirnatural
+
+\f0\b\fs24 \cf2 From:
+\b0 \cf3 Hui Zhu <huizhu@microsoft.com>\
+
+\b \cf2 Date:
+\b0 \cf3 December 16, 2011 5:03:34 PM EST\
+
+\b \cf2 To:
+\b0 \cf3 Barnaby Alter <ba36@nyu.edu>\
+
+\b \cf2 Subject: \cf3 RE: [REG:111121364786535] Callback:32bit ISAPI filter not working on IIS 7.5 on Server 2008 R2\
+\pard\tx560\tx1120\tx1680\tx2240\tx2800\tx3360\tx3920\tx4480\tx5040\tx5600\tx6160\tx6720\ql\qnatural\pardirnatural
+
+\b0 \cf3 \
+\pard\pardeftab720\ql\qnatural
+
+\f1\fs30 \cf6 Hi Barnaby,
+\f2\fs32 \cf3 \
+
+\f1\fs30 \cf6 \'a0
+\f2\fs32 \cf3 \
+
+\f1\fs30 \cf6 As we discussed, here is the Symbol file path:
+\f2\fs32 \cf3 \
+
+\f1\fs30 \cf6 \'a0
+\f2\fs32 \cf3 \
+\pard\pardeftab720\sl320\ql\qnatural
+
+\f0\b\fs24 \cf7 SRV*c:\\websymbols*http://msdl.microsoft.com/download/symbols;c:\\temp
+\f2\b0\fs32 \cf3 \
+\pard\pardeftab720\ql\qnatural
+
+\f1\fs30 \cf6 Then check \'93reload\'94 check box.
+\f2\fs32 \cf3 \
+
+\f1\fs30 \cf6 Also, you can dynamically add symbol path by using command \'93.sympath+ c:\\temp\'94
+\f2\fs32 \cf3 \
+
+\f1\fs30 \cf6 \'a0
+\f2\fs32 \cf3 \
+
+\f1\fs30 \cf6 kbn will show you the stack info and the frame number.
+\f2\fs32 \cf3 \
+
+\f1\fs30 \cf6 .frame will let you check the source code line if you have source code access.
+\f2\fs32 \cf3 \
+
+\f1\fs30 \cf6 \'a0
+\f2\fs32 \cf3 \
+
+\f1\fs30 \cf6 If you need any additional info, please let me know.
+\f2\fs32 \cf3 \
+
+\f1\fs30 \cf6 \'a0
+\f2\fs32 \cf3 \
+
+\f1\fs30 \cf6 Thanks.
+\f2\fs32 \cf3 \
+
+\f1\fs30 \cf6 \'a0
+\f2\fs32 \cf3 \
+
+\f1\fs30 \cf6 hui zhu
+\f2\fs32 \cf3 \
+
+\f1\fs30 \cf6 Senior Escalation Engineer
+\f2\fs32 \cf3 \
+
+\f1\fs30 \cf6 Email: {\field{\*\fldinst{HYPERLINK "mailto:huizhu@microsoft.com"}}{\fldrslt \cf5 \ul \ulc5 huizhu@microsoft.com}} \'a0\'a0
+\f2\fs32 \cf3 \
+
+\f1\fs30 \cf6 Phone: +1-(469)-775-8674 (Local Number)
+\f2\fs32 \cf3 \
+
+\f1\fs30 \cf6 Time zone: (UTC-06:00) Central Time (US and Canada)
+\f2\fs32 \cf3 \
+
+\f1\fs30 \cf6 Alternative Contact Information
+\f2\fs32 \cf3 \
+
+\f1\fs30 \cf6 Local country phone number: http://support.microsoft.com/globalenglish
+\f2\fs32 \cf3 \
+
+\f1\fs30 \cf6 Extension: 1143227
+\f2\fs32 \cf3 \
+
+\f1\fs30 \cf6 \'a0
+\f2\fs32 \cf3 \
+
+\f1\fs30 \cf6 Meeting and exceeding your expectations are my top priorities. We are interested in any feedback you might have about the service you received on this incident.
+\f2\fs32 \cf3 \
+
+\f1\fs30 \cf6 Manager: Ed Walters
+\f2\fs32 \cf3 \
+
+\f1\fs30 \cf6 Phone: +1 (469) 775-6526
+\f2\fs32 \cf3 \
+
+\f1\fs30 \cf6 Email: {\field{\*\fldinst{HYPERLINK "mailto:edwalt@microsoft.com"}}{\fldrslt \cf5 \ul \ulc5 edwalt@microsoft.com}}
+\f2\fs32 \cf3 \
+
+\f1\fs30 \cf6 \'a0
+\f2\fs32 \cf3 \
+
+\f1\fs30 \cf6 \'a0
+\f2\fs32 \cf3 \
+\pard\pardeftab720\ql\qnatural
+
+\f3\b\fs26 \cf3 From:
+\b0  Hui Zhu \uc0\u8232
+\b Sent:
+\b0  Friday, December 16, 2011 2:21 PM\uc0\u8232
+\b To:
+\b0  'Barnaby Alter'\uc0\u8232
+\b Subject:
+\b0  RE: [REG:111121364786535] Callback:32bit ISAPI filter not working on IIS 7.5 on Server 2008 R2
+\f2\fs32 \
+\'a0\
+\pard\pardeftab720\ql\qnatural
+
+\f1\fs30 \cf6 gflags -p /enable w3wp.exe /dlls test_dll1.dll /full
+\f2\fs32 \cf3 \
+
+\f1\fs30 \cf6 \'a0
+\f2\fs32 \cf3 \
+\pard\pardeftab720\ql\qnatural
+
+\f3\b\fs26 \cf3 From:
+\b0  Barnaby Alter {\field{\*\fldinst{HYPERLINK "mailto:%5Bmailto:ba36@nyu.edu%5D"}}{\fldrslt \cf5 \ul \ulc5 [mailto:ba36@nyu.edu]}} \uc0\u8232
+\b Sent:
+\b0  Friday, December 16, 2011 12:45 PM\uc0\u8232
+\b To:
+\b0  Hui Zhu\uc0\u8232
+\b Subject:
+\b0  Re: [REG:111121364786535] Callback:32bit ISAPI filter not working on IIS 7.5 on Server 2008 R2
+\f2\fs32 \
+\'a0\
+Hi Hui,\
+\'a0\
+I've enabled full heap and recompiled with the options you discussed. Also I have the pdb file on the server. How can we proceed to get more accurate information on the error from the heap?\
+\'a0\
+When I enable full heap by the way the application cannot resolve. Is it possible there is not enough memory?\
+\'a0\
+Last time when I had to send the dump files to microsoft it took over an hour and this time there are more? Is there some way I could look at the dumps and you could guide me through it or do I have to go through that long sending process again?\
+\'a0\
+Thanks,\
+\'a0\
+\pard\pardeftab720\ql\qnatural
+
+\f0\fs24 \cf3 Barnaby Alter
+\f2\fs32 \
+
+\f0\fs24 Web Development
+\f2\fs32 \
+
+\f0\fs24 Division of Libraries
+\f2\fs32 \
+
+\f0\fs24 NYU
+\f2\fs32 \
+\'a0\
+On Dec 16, 2011, at 12:10 PM, Hui Zhu wrote:\
+\pard\pardeftab720\sa320\ql\qnatural
+\cf3 \'a0\
+\pard\pardeftab720\ql\qnatural
+{\field{\*\fldinst{HYPERLINK "http://msdn.microsoft.com/en-us/library/ms524517(v=VS.90).aspx"}}{\fldrslt
+\f1\fs30 \cf5 \ul \ulc5 http://msdn.microsoft.com/en-us/library/ms524517(v=VS.90).aspx}}\
+\pard\pardeftab720\ql\qnatural
+
+\f1\fs30 \cf6 \'a0
+\f2\fs32 \cf3 \
+\pard\pardeftab720\ql\qnatural
+{\field{\*\fldinst{HYPERLINK "http://msdn.microsoft.com/en-us/library/ms525115(v=VS.90).aspx"}}{\fldrslt
+\f1\fs30 \cf5 \ul \ulc5 http://msdn.microsoft.com/en-us/library/ms525115(v=VS.90).aspx}}\
+\pard\pardeftab720\sa320\ql\qnatural
+\cf3 You can call\'a0
+\b AllocMem
+\b0 \'a0as many times as your code requires, but you cannot flush the\'a0
+\b AllocMem
+\b0 \'a0buffers. IIS maintains a list of allocated memory blocks created in the filter context and frees them after a SF_NOTIFY_END_OF_NET_SESSION notification. This means that the lifespan of\'a0
+\b AllocMem
+\b0 \'a0memory blocks is associated with the connection to the client, not with a particular request. If you are allocating a lot of memory with a Keep-Alive connection, then none of those blocks will be freed until the client is no longer connected.\
+\pard\pardeftab720\ql\qnatural
+
+\f1\fs30 \cf6 \'a0
+\f2\fs32 \cf3 \
+
+\f1\fs30 \cf6 \'a0
+\f2\fs32 \cf3 \
+
+\f1\fs30 \cf6 \'a0
+\f2\fs32 \cf3 \
+
+\f1\fs30 \cf6 \'a0
+\f2\fs32 \cf3 \
+\pard\pardeftab720\ql\qnatural
+
+\f3\b\fs26 \cf3 From:
+\b0 \'a0Barnaby Alter {\field{\*\fldinst{HYPERLINK "mailto:%5Bmailto:ba36@nyu.edu%5D"}}{\fldrslt \cf5 \ul \ulc5 [mailto:ba36@nyu.edu]}}\'a0\uc0\u8232
+\b Sent:
+\b0 \'a0Friday, December 16, 2011 10:47 AM\uc0\u8232
+\b To:
+\b0 \'a0Hui Zhu\uc0\u8232
+\b Cc:
+\b0 \'a0{\field{\*\fldinst{HYPERLINK "mailto:sys.web@library.nyu.edu"}}{\fldrslt \cf5 \ul \ulc5 sys.web@library.nyu.edu}}\uc0\u8232
+\b Subject:
+\b0 \'a0Re: [REG:111121364786535] Callback:32bit ISAPI filter not working on IIS 7.5 on Server 2008 R2
+\f2\fs32 \
+\'a0\
+Hi Hui,\
+\'a0\
+Thanks for getting back to me with this information. I will follow your debugging information provided below at the earliest chance I have.\
+\'a0\
+I last recompiled the program on Dec 12 with some changes to see if I could get it to work in the new environment, but this change was made after already getting the crashing errors. I can revert it to pre-changes so we can have the same application that worked on the previous environment.\'a0\
+\'a0\
+If there is heap corruption caused by the program, how would one go about "uncorrupting" the heap?\
+\'a0\
+Thanks,\
+\'a0\
+\pard\pardeftab720\ql\qnatural
+
+\f0\fs24 \cf3 Barnaby Alter
+\f2\fs32 \
+
+\f0\fs24 Web Development
+\f2\fs32 \
+
+\f0\fs24 Division of Libraries
+\f2\fs32 \
+
+\f0\fs24 NYU
+\f2\fs32 \
+\'a0\
+On Dec 16, 2011, at 10:46 AM, Hui Zhu wrote:\
+\pard\pardeftab720\sa320\ql\qnatural
+\cf3 \uc0\u8232 \
+\pard\pardeftab720\ql\qnatural
+
+\f1\fs30 \cf6 Hi Barnaby,
+\f2\fs32 \cf3 \
+
+\f1\fs30 \cf6 \'a0
+\f2\fs32 \cf3 \
+
+\f1\fs30 \cf6 Good morning! If you need any additional information on our debugging analysis /action plan, please feel free to call or Email me.
+\f2\fs32 \cf3 \
+
+\f1\fs30 \cf6 \'a0
+\f2\fs32 \cf3 \
+
+\f1\fs30 \cf6 Thanks.
+\f2\fs32 \cf3 \
+
+\f1\fs30 \cf6 \'a0
+\f2\fs32 \cf3 \
+
+\f1\fs30 \cf6 hui zhu
+\f2\fs32 \cf3 \
+
+\f1\fs30 \cf6 Senior Escalation Engineer
+\f2\fs32 \cf3 \
+
+\f1\fs30 \cf6 Email:\'a0{\field{\*\fldinst{HYPERLINK "mailto:huizhu@microsoft.com"}}{\fldrslt \cf5 \ul \ulc5 huizhu@microsoft.com}}\'a0\'a0
+\f2\fs32 \cf3 \
+
+\f1\fs30 \cf6 Phone: +1-(469)-775-8674 (Local Number)
+\f2\fs32 \cf3 \
+
+\f1\fs30 \cf6 Time zone: (UTC-06:00) Central Time (US and Canada)
+\f2\fs32 \cf3 \
+
+\f1\fs30 \cf6 Alternative Contact Information
+\f2\fs32 \cf3 \
+
+\f1\fs30 \cf6 Local country phone number:\'a0{\field{\*\fldinst{HYPERLINK "http://support.microsoft.com/globalenglish"}}{\fldrslt \cf5 \ul \ulc5 http://support.microsoft.com/globalenglish}}
+\f2\fs32 \cf3 \
+
+\f1\fs30 \cf6 Extension: 1143227
+\f2\fs32 \cf3 \
+
+\f1\fs30 \cf6 \'a0
+\f2\fs32 \cf3 \
+
+\f1\fs30 \cf6 Meeting and exceeding your expectations are my top priorities. We are interested in any feedback you might have about the service you received on this incident.
+\f2\fs32 \cf3 \
+
+\f1\fs30 \cf6 Manager: Ed Walters
+\f2\fs32 \cf3 \
+
+\f1\fs30 \cf6 Phone: +1 (469) 775-6526
+\f2\fs32 \cf3 \
+
+\f1\fs30 \cf6 Email:\'a0{\field{\*\fldinst{HYPERLINK "mailto:edwalt@microsoft.com"}}{\fldrslt \cf5 \ul \ulc5 edwalt@microsoft.com}}
+\f2\fs32 \cf3 \
+
+\f1\fs30 \cf6 \'a0
+\f2\fs32 \cf3 \
+\pard\pardeftab720\ql\qnatural
+
+\f3\b\fs26 \cf3 From:
+\b0 \'a0Hui Zhu\'a0\uc0\u8232
+\b Sent:
+\b0 \'a0Thursday, December 15, 2011 7:23 PM\uc0\u8232
+\b To:
+\b0 \'a0{\field{\*\fldinst{HYPERLINK "mailto:'ba36@nyu.edu"}}{\fldrslt \cf5 \ul \ulc5 'ba36@nyu.edu}}';\'a0{\field{\*\fldinst{HYPERLINK "mailto:'sys.web@library.nyu.edu"}}{\fldrslt \cf5 \ul \ulc5 'sys.web@library.nyu.edu}}'\uc0\u8232
+\b Cc:
+\b0 \'a0MSSolve Case Email\uc0\u8232
+\b Subject:
+\b0 \'a0[REG:111121364786535] Callback:32bit ISAPI filter not working on IIS 7.5 on Server 2008 R2
+\f2\fs32 \
+\pard\pardeftab720\ql\qnatural
+
+\f1\fs30 \cf3 \'a0
+\f2\fs32 \
+
+\f1\fs30 Hi Barnaby,
+\f2\fs32 \
+
+\f1\fs30 \'a0
+\f2\fs32 \
+
+\f1\fs30 Thank you for choosing Microsoft Dev Support. My name is Hugh Zhu and I am the escalation engineer from HTTP protocol team who will continue working with you on this ISAPI heap corruption case, you can reach me using the contact information below and referencing the case ID.
+\f2\fs32 \
+
+\f1\fs30 \'a0
+\f2\fs32 \
+
+\f1\fs30 I checked the memory dump files:
+\f2\fs32 \
+
+\f1\fs30 We crashed in:
+\f2\fs32 \
+
+\f1\fs30 00dad1f4 7708aebb ntdll!RtlpAnalyzeHeapFailure+0x25b
+\f2\fs32 \
+
+\f1\fs30 00dad2d8 77033cce ntdll!RtlpAllocateHeap+0x62b
+\f2\fs32 \
+
+\f1\fs30 00dad35c 66160269 ntdll!RtlAllocateHeap+0x23a
+\f2\fs32 \
+
+\f1\fs30 00dad37c 661602d1 msvcr100!malloc+0x4b
+\f2\fs32 \
+
+\f1\fs30 00dad398 10001c93 msvcr100!operator new+0x1f
+\f2\fs32 \
+
+\f1\fs30 WARNING: Stack unwind information not available. Following frames may be wrong.
+\f2\fs32 \
+
+\f1\fs30 00dad3bc 10004a08 PDSAuth+0x1c93
+\f2\fs32 \
+
+\f1\fs30 00daf40c 10004ce2 PDSAuth!GetFilterVersion+0x1448
+\f2\fs32 \
+
+\f1\fs30 00daf41c 66239c64 PDSAuth!HttpFilterProc+0x22
+\f2\fs32 \
+
+\f1\fs30 00daf590 66239e09 filter!W3_FILTER_CONTEXT::NotifyFilters+0x153
+\f2\fs32 \
+
+\f1\fs30 00daf5c4 66234cfc filter!W3_FILTER_CONTEXT::HandleRequestStart+0x49
+\f2\fs32 \
+
+\f1\fs30 00daf75c 66235348 filter!GlobalDoWork+0x3ef
+\f2\fs32 \
+
+\f1\fs30 00daf76c 66392246 filter!CIISGlobalModule::OnGlobalPreBeginRequest+0x12
+\f2\fs32 \
+
+\f1\fs30 00daf77c 6637a67a iiscore!VIRTUAL_MODULE::GlobalDoWork+0x53
+\f2\fs32 \
+
+\f1\fs30 00daf7a0 66385953 iiscore!W3_SERVER::GlobalNotify+0x98
+\f2\fs32 \
+
+\f1\fs30 \'a0
+\f2\fs32 \
+
+\f1\fs30 So, When ISAPI filter dll, PDSAuth.dll called C/C++ new operator to access a heap address which had been corrupted/damaged in earlier time, then the entire process was crashed.
+\f2\fs32 \
+
+\f1\fs30 \'a0
+\f2\fs32 \
+
+\f1\fs30 The difficult part for heap corruption is: When the process is trying to access the damaged heap address, the crash will happen. But at that moment the function, which is responsible for damaging the heap in earlier time, had been long gone.
+\f2\fs32 \
+
+\f1\fs30 The exception code: c0000374 means STATUS_HEAP_CORRUPTION
+\f2\fs32 \
+
+\f1\fs30 \'a0
+\f2\fs32 \
+
+\f1\fs30 The real problem we have is:
+\f2\fs32 \
+\pard\pardeftab720\ql\qnatural
+
+\f1\fs30 \cf3 \cb4 Error address: 01a71890
+\f2\fs32 \cb1 \
+
+\f1\fs30 \cb4 Heap handle: 01a70000
+\f2\fs32 \cb1 \
+
+\f1\fs30 \cb4 Error type heap_failure_buffer_overrun (6)\cb1 \'a0, which means in some function had used more memory space than it originally been allocated.
+\f2\fs32 \
+\pard\pardeftab720\ql\qnatural
+
+\f1\fs30 \cf3 \'a0
+\f2\fs32 \
+
+\f1\fs30 To possibly tell which function damaged heap, we can enable PageHeap for the process, which will help to detect the buffer_overrun scenario.
+\f2\fs32 \
+
+\f1\fs30 \'a0
+\f2\fs32 \
+
+\f1\fs30 Here is step:
+\f2\fs32 \
+
+\f1\fs30 1)
+\f2\fs18 \'a0\'a0\'a0\'a0\'a0\'a0
+\f1\fs30 Install 32 bit debugging tools for windows since your IIS is running in 32 bit model
+\f2\fs32 \
+\pard\pardeftab720\ql\qnatural
+{\field{\*\fldinst{HYPERLINK "http://msdl.microsoft.com/download/symbols/debuggers/dbg_x86_6.11.1.404.msi"}}{\fldrslt
+\f1\fs30 \cf5 \ul \ulc5 http://msdl.microsoft.com/download/symbols/debuggers/dbg_x86_6.11.1.404.msi}}\
+\pard\pardeftab720\ql\qnatural
+
+\f1\fs30 \cf3 2)
+\f2\fs18 \'a0\'a0\'a0\'a0\'a0\'a0
+\f1\fs30 Run the 32 bit dos command with \'93run as administrator\'94
+\f2\fs32 \
+
+\f1\fs30 Find \'93c:\\windows\\SysWow64\\cmd.exe\'94 in windows explorer and right click mouse and \'93run as administrator\'94
+\f2\fs32 \
+
+\f1\fs30 3)
+\f2\fs18 \'a0\'a0\'a0\'a0\'a0\'a0
+\f1\fs30 Go to 32 bit debugging tools installation folder.
+\f2\fs32 \
+
+\f1\fs30 4)
+\f2\fs18 \'a0\'a0\'a0\'a0\'a0\'a0
+\f1\fs30 Enable full pageheap for w3wp.exe process
+\f2\fs32 \
+
+\f1\fs30 \'93gflags -p /enable <processname>.exe /full\'94\'a0
+\f2\fs32 \
+
+\f1\fs30 5)
+\f2\fs18 \'a0\'a0\'a0\'a0\'a0\'a0
+\f1\fs30 Then using the previous routine to create the memory dump file.
+\f2\fs32 \
+
+\f1\fs30 \'a0
+\f2\fs32 \
+
+\f1\fs30 Note: enable Full pageheap will increase the w3wp.exe memory consumption. So, we will need to make sure your machine has enough memory.
+\f2\fs32 \
+
+\f1\fs30 Here is the step to disable PageHeap: follow step 1~3, then run command: "gflags -p /disable w3wp.exe"
+\f2\fs32 \
+
+\f1\fs30 \'a0
+\f2\fs32 \
+
+\f1\fs30 Also, to further debugging into the function inside of C:\\Windows\\SysWOW64\\inetsrv\\PDSAuth.dll, we will need your developer provide the match debugging symbol .pdb file.
+\f2\fs32 \
+
+\f1\fs30 \'a0
+\f2\fs32 \
+
+\f1\fs30 Since the following dll was just created 3 days back, we are also wondering any possible new change introduced in PDSAuth.dll may cause the heap buffer overrun issue.
+\f2\fs32 \
+
+\f1\fs30 0:006> lmv m PDSAuth
+\f2\fs32 \
+
+\f1\fs30 start\'a0\'a0\'a0 end\'a0\'a0\'a0\'a0\'a0\'a0\'a0 module name
+\f2\fs32 \
+
+\f1\fs30 10000000 1000d000\'a0\'a0 PDSAuth\'a0\'a0\'a0 (export symbols)\'a0\'a0\'a0\'a0 \'a0\'a0PDSAuth.dll
+\f2\fs32 \
+
+\f1\fs30 \'a0\'a0\'a0 Loaded symbol image file: PDSAuth.dll
+\f2\fs32 \
+
+\f1\fs30 \'a0\'a0\'a0 Image path: C:\\Windows\\SysWOW64\\inetsrv\\PDSAuth.dll
+\f2\fs32 \
+
+\f1\fs30 \'a0\'a0\'a0 Image name: PDSAuth.dll
+\f2\fs32 \
+
+\f1\fs30 \'a0\'a0\'a0\'a0\cb4 Timestamp:\'a0\'a0\'a0\'a0\'a0\'a0\'a0 Mon Dec 12 17:10:57 2011 (4EE68A01)
+\f2\fs32 \cb1 \
+
+\f1\fs30 \'a0
+\f2\fs32 \
+
+\f1\fs30 If you need any additional information or help, please feel free to call or Email me.
+\f2\fs32 \
+
+\f1\fs30 \'a0
+\f2\fs32 \
+
+\f1\fs30 Thanks.
+\f2\fs32 \
+
+\f1\fs30 \'a0
+\f2\fs32 \
+
+\f1\fs30 hui zhu
+\f2\fs32 \
+
+\f1\fs30 Senior Escalation Engineer
+\f2\fs32 \
+
+\f1\fs30 Email:\'a0{\field{\*\fldinst{HYPERLINK "mailto:huizhu@microsoft.com"}}{\fldrslt \cf5 \ul \ulc5 huizhu@microsoft.com}}\'a0\'a0\'a0
+\f2\fs32 \
+
+\f1\fs30 Phone: +1-(469)-775-8674 (Local Number)
+\f2\fs32 \
+
+\f1\fs30 Time zone: (UTC-06:00) Central Time (US and Canada)
+\f2\fs32 \
+
+\f1\fs30 Alternative Contact Information
+\f2\fs32 \
+
+\f1\fs30 Local country phone number:\'a0{\field{\*\fldinst{HYPERLINK "http://support.microsoft.com/globalenglish"}}{\fldrslt \cf5 \ul \ulc5 http://support.microsoft.com/globalenglish}}
+\f2\fs32 \
+
+\f1\fs30 Extension: 1143227
+\f2\fs32 \
+
+\f1\fs30 \'a0
+\f2\fs32 \
+
+\f1\fs30 Meeting and exceeding your expectations are my top priorities. We are interested in any feedback you might have about the service you received on this incident.
+\f2\fs32 \
+
+\f1\fs30 Manager: Ed Walters
+\f2\fs32 \
+
+\f1\fs30 Phone: +1 (469) 775-6526
+\f2\fs32 \
+
+\f1\fs30 Email:\'a0{\field{\*\fldinst{HYPERLINK "mailto:edwalt@microsoft.com"}}{\fldrslt \cf5 \ul \ulc5 edwalt@microsoft.com}}
+\f2\fs32 \
+\'a0\
+\'a0\
+\
+\page \pard\tx560\tx1120\tx1680\tx2240\tx2800\tx3360\tx3920\tx4480\tx5040\tx5600\tx6160\tx6720\ql\qnatural\pardirnatural
+
+\f0\b\fs24 \cf2 From:
+\b0 \cf3 Hui Zhu <huizhu@microsoft.com>\
+
+\b \cf2 Date:
+\b0 \cf3 December 19, 2011 1:57:05 PM EST\
+
+\b \cf2 To:
+\b0 \cf3 Barnaby Alter <ba36@nyu.edu>\
+
+\b \cf2 Cc:
+\b0 \cf3 "sys.web@library.nyu.edu" <sys.web@library.nyu.edu>\
+
+\b \cf2 Subject: \cf3 RE: [REG:111121364786535] Callback:32bit ISAPI filter not working on IIS 7.5 on Server 2008 R2\
+\pard\tx560\tx1120\tx1680\tx2240\tx2800\tx3360\tx3920\tx4480\tx5040\tx5600\tx6160\tx6720\ql\qnatural\pardirnatural
+
+\b0 \cf3 \
+\pard\pardeftab720\ql\qnatural
+
+\f1\fs30 \cf6 Hi Barnaby,
+\f2\fs32 \cf3 \
+
+\f1\fs30 \cf6 \'a0
+\f2\fs32 \cf3 \
+
+\f1\fs30 \cf6 Thank you very much for taking the time to let me know the case status. Per your Email, I will go ahead and close this case at this time. If this is not the case or you need further assistance please let us know and we will be\'a0 very happy to work with you further regarding this issue. Please understand that you can always reopen this case should this issue reoccur.
+\f2\fs32 \cf3 \
+
+\f1\fs30 \cf6 \'a0
+\f2\fs32 \cf3 \
+
+\f1\fs30 \cf6 Issue description: Heap Corruption issue for ISAPI
+\f2\fs32 \cf3 \
+
+\f1\fs30 \cf6 Suggestion: use windbg.exe with pageheap debugging to track the root cause of crash.
+\f2\fs32 \cf3 \
+
+\f1\fs30 \cf6 \'a0
+\f2\fs32 \cf3 \
+
+\f1\fs30 \cf6 You can easily reopen this incident if the problem persists, or if you need some additional assistance with it. You can contact me directly through either E-mail or phone.
+\f2\fs32 \cf3 \
+
+\f1\fs30 \cf6 \'a0
+\f2\fs32 \cf3 \
+
+\f1\fs30 \cf6 On the whole, I hope you had a pleasant support experience with Microsoft, and wish to thank you for your continued patronage. It was truly a pleasure working with you.
+\f2\fs32 \cf3 \
+\
+
+\f1\fs30 \cf6 hui zhu
+\f2\fs32 \cf3 \
+
+\f1\fs30 \cf6 Senior Escalation Engineer
+\f2\fs32 \cf3 \
+
+\f1\fs30 \cf6 Email: {\field{\*\fldinst{HYPERLINK "mailto:huizhu@microsoft.com"}}{\fldrslt \cf5 \ul \ulc5 huizhu@microsoft.com}} \'a0
+\f2\fs32 \cf3 \
+
+\f1\fs30 \cf6 Phone: +1-(469)-775-8674 (Local Number)
+\f2\fs32 \cf3 \
+
+\f1\fs30 \cf6 Time zone: (UTC-06:00) Central Time (US and Canada)
+\f2\fs32 \cf3 \
+
+\f1\fs30 \cf6 Alternative Contact Information
+\f2\fs32 \cf3 \
+
+\f1\fs30 \cf6 Local country phone number: http://support.microsoft.com/globalenglish
+\f2\fs32 \cf3 \
+
+\f1\fs30 \cf6 Extension: 1143227
+\f2\fs32 \cf3 \
+
+\f1\fs30 \cf6 \'a0
+\f2\fs32 \cf3 \
+
+\f1\fs30 \cf6 Meeting and exceeding your expectations are my top priorities. We are interested in any feedback you might have about the service you received on this incident.
+\f2\fs32 \cf3 \
+
+\f1\fs30 \cf6 Manager: Ed Walters
+\f2\fs32 \cf3 \
+
+\f1\fs30 \cf6 Phone: +1 (469) 775-6526
+\f2\fs32 \cf3 \
+
+\f1\fs30 \cf6 Email: {\field{\*\fldinst{HYPERLINK "mailto:edwalt@microsoft.com"}}{\fldrslt \cf5 \ul \ulc5 edwalt@microsoft.com}}
+\f2\fs32 \cf3 \
+
+\f1\fs30 \cf6 \'a0
+\f2\fs32 \cf3 \
+
+\f1\fs30 \cf6 \'a0
+\f2\fs32 \cf3 \
+
+\f1\fs30 \cf6 \'a0
+\f2\fs32 \cf3 \
+\pard\pardeftab720\ql\qnatural
+
+\f3\b\fs26 \cf3 From:
+\b0  Barnaby Alter [mailto:ba36@nyu.edu] \uc0\u8232
+\b Sent:
+\b0  Monday, December 19, 2011 12:19 PM\uc0\u8232
+\b To:
+\b0  Hui Zhu\uc0\u8232
+\b Cc:
+\b0  sys.web@library.nyu.edu\uc0\u8232
+\b Subject:
+\b0  Re: [REG:111121364786535] Callback:32bit ISAPI filter not working on IIS 7.5 on Server 2008 R2
+\f2\fs32 \
+\'a0\
+Hi Hui,\
+\'a0\
+As of Friday Dec 16th our ISAPI dll has stopped crashing and now works on the new platform. I followed your advice for memory allocation and deallocating and I fixed all the issues that arose. If further issues arise I believe I have the tools to monitor and analyze the crashes.\
+\'a0\
+You've been a great help in resolving this and I believe we can now close this ticket.\
+\'a0\
+Thanks again,\
+\'a0\
+\pard\pardeftab720\ql\qnatural
+
+\f0\fs24 \cf3 Barnaby Alter
+\f2\fs32 \
+
+\f0\fs24 Web Development
+\f2\fs32 \
+
+\f0\fs24 Division of Libraries
+\f2\fs32 \
+
+\f0\fs24 NYU
+\f2\fs32 \
+\'a0\
+On Dec 16, 2011, at 5:03 PM, Hui Zhu wrote:\
+\uc0\u8232 \
+\pard\pardeftab720\ql\qnatural
+
+\f1\fs30 \cf6 Hi Barnaby,
+\f2\fs32 \cf3 \
+
+\f1\fs30 \cf6 \'a0
+\f2\fs32 \cf3 \
+
+\f1\fs30 \cf6 As we discussed, here is the Symbol file path:
+\f2\fs32 \cf3 \
+
+\f1\fs30 \cf6 \'a0
+\f2\fs32 \cf3 \
+\pard\pardeftab720\sl420\ql\qnatural
+
+\f0\b\fs24 \cf7 SRV*c:\\websymbols*http://msdl.microsoft.com/download/symbols;c:\\temp
+\f2\b0\fs32 \cf3 \
+\pard\pardeftab720\ql\qnatural
+
+\f1\fs30 \cf6 Then check \'93reload\'94 check box.
+\f2\fs32 \cf3 \
+
+\f1\fs30 \cf6 Also, you can dynamically add symbol path by using command \'93.sympath+ c:\\temp\'94
+\f2\fs32 \cf3 \
+
+\f1\fs30 \cf6 \'a0
+\f2\fs32 \cf3 \
+
+\f1\fs30 \cf6 kbn will show you the stack info and the frame number.
+\f2\fs32 \cf3 \
+
+\f1\fs30 \cf6 .frame will let you check the source code line if you have source code access.
+\f2\fs32 \cf3 \
+
+\f1\fs30 \cf6 \'a0
+\f2\fs32 \cf3 \
+
+\f1\fs30 \cf6 If you need any additional info, please let me know.
+\f2\fs32 \cf3 \
+
+\f1\fs30 \cf6 \'a0
+\f2\fs32 \cf3 \
+
+\f1\fs30 \cf6 Thanks.
+\f2\fs32 \cf3 \
+
+\f1\fs30 \cf6 \'a0
+\f2\fs32 \cf3 \
+
+\f1\fs30 \cf6 hui zhu
+\f2\fs32 \cf3 \
+
+\f1\fs30 \cf6 Senior Escalation Engineer
+\f2\fs32 \cf3 \
+
+\f1\fs30 \cf6 Email:\'a0{\field{\*\fldinst{HYPERLINK "mailto:huizhu@microsoft.com"}}{\fldrslt \cf5 \ul \ulc5 huizhu@microsoft.com}}\'a0\'a0\'a0
+\f2\fs32 \cf3 \
+
+\f1\fs30 \cf6 Phone: +1-(469)-775-8674 (Local Number)
+\f2\fs32 \cf3 \
+
+\f1\fs30 \cf6 Time zone: (UTC-06:00) Central Time (US and Canada)
+\f2\fs32 \cf3 \
+
+\f1\fs30 \cf6 Alternative Contact Information
+\f2\fs32 \cf3 \
+
+\f1\fs30 \cf6 Local country phone number:\'a0{\field{\*\fldinst{HYPERLINK "http://support.microsoft.com/globalenglish"}}{\fldrslt \cf5 \ul \ulc5 http://support.microsoft.com/globalenglish}}
+\f2\fs32 \cf3 \
+
+\f1\fs30 \cf6 Extension: 1143227
+\f2\fs32 \cf3 \
+
+\f1\fs30 \cf6 \'a0
+\f2\fs32 \cf3 \
+
+\f1\fs30 \cf6 Meeting and exceeding your expectations are my top priorities. We are interested in any feedback you might have about the service you received on this incident.
+\f2\fs32 \cf3 \
+
+\f1\fs30 \cf6 Manager: Ed Walters
+\f2\fs32 \cf3 \
+
+\f1\fs30 \cf6 Phone: +1 (469) 775-6526
+\f2\fs32 \cf3 \
+
+\f1\fs30 \cf6 Email:\'a0{\field{\*\fldinst{HYPERLINK "mailto:edwalt@microsoft.com"}}{\fldrslt \cf5 \ul \ulc5 edwalt@microsoft.com}}
+\f2\fs32 \cf3 \
+
+\f1\fs30 \cf6 \'a0
+\f2\fs32 \cf3 \
+
+\f1\fs30 \cf6 \'a0
+\f2\fs32 \cf3 \
+\pard\pardeftab720\ql\qnatural
+
+\f3\b\fs26 \cf3 From:
+\b0 \'a0Hui Zhu\'a0\uc0\u8232
+\b Sent:
+\b0 \'a0Friday, December 16, 2011 2:21 PM\uc0\u8232
+\b To:
+\b0 \'a0'Barnaby Alter'\uc0\u8232
+\b Subject:
+\b0 \'a0RE: [REG:111121364786535] Callback:32bit ISAPI filter not working on IIS 7.5 on Server 2008 R2
+\f2\fs32 \
+\'a0\
+\pard\pardeftab720\ql\qnatural
+
+\f1\fs30 \cf6 gflags -p /enable w3wp.exe /dlls test_dll1.dll /full
+\f2\fs32 \cf3 \
+
+\f1\fs30 \cf6 \'a0
+\f2\fs32 \cf3 \
+\pard\pardeftab720\ql\qnatural
+
+\f3\b\fs26 \cf3 From:
+\b0 \'a0Barnaby Alter\'a0{\field{\*\fldinst{HYPERLINK "mailto:%5Bmailto:ba36@nyu.edu%5D"}}{\fldrslt \cf5 \ul \ulc5 [mailto:ba36@nyu.edu]}}\'a0\uc0\u8232
+\b Sent:
+\b0 \'a0Friday, December 16, 2011 12:45 PM\uc0\u8232
+\b To:
+\b0 \'a0Hui Zhu\uc0\u8232
+\b Subject:
+\b0 \'a0Re: [REG:111121364786535] Callback:32bit ISAPI filter not working on IIS 7.5 on Server 2008 R2
+\f2\fs32 \
+\'a0\
+Hi Hui,\
+\'a0\
+I've enabled full heap and recompiled with the options you discussed. Also I have the pdb file on the server. How can we proceed to get more accurate information on the error from the heap?\
+\'a0\
+When I enable full heap by the way the application cannot resolve. Is it possible there is not enough memory?\
+\'a0\
+Last time when I had to send the dump files to microsoft it took over an hour and this time there are more? Is there some way I could look at the dumps and you could guide me through it or do I have to go through that long sending process again?\
+\'a0\
+Thanks,\
+\'a0\
+\pard\pardeftab720\ql\qnatural
+
+\f0\fs24 \cf3 Barnaby Alter
+\f2\fs32 \
+
+\f0\fs24 Web Development
+\f2\fs32 \
+
+\f0\fs24 Division of Libraries
+\f2\fs32 \
+
+\f0\fs24 NYU
+\f2\fs32 \
+\'a0\
+On Dec 16, 2011, at 12:10 PM, Hui Zhu wrote:\
+\pard\pardeftab720\sa320\ql\qnatural
+\cf3 \'a0\
+\pard\pardeftab720\ql\qnatural
+{\field{\*\fldinst{HYPERLINK "http://msdn.microsoft.com/en-us/library/ms524517(v=VS.90).aspx"}}{\fldrslt
+\f1\fs30 \cf5 \ul \ulc5 http://msdn.microsoft.com/en-us/library/ms524517(v=VS.90).aspx}}\
+\pard\pardeftab720\ql\qnatural
+
+\f1\fs30 \cf6 \'a0
+\f2\fs32 \cf3 \
+\pard\pardeftab720\ql\qnatural
+{\field{\*\fldinst{HYPERLINK "http://msdn.microsoft.com/en-us/library/ms525115(v=VS.90).aspx"}}{\fldrslt
+\f1\fs30 \cf5 \ul \ulc5 http://msdn.microsoft.com/en-us/library/ms525115(v=VS.90).aspx}}\
+\pard\pardeftab720\sa320\ql\qnatural
+\cf3 You can call\'a0
+\b AllocMem
+\b0 \'a0as many times as your code requires, but you cannot flush the\'a0
+\b AllocMem
+\b0 \'a0buffers. IIS maintains a list of allocated memory blocks created in the filter context and frees them after a SF_NOTIFY_END_OF_NET_SESSION notification. This means that the lifespan of\'a0
+\b AllocMem
+\b0 \'a0memory blocks is associated with the connection to the client, not with a particular request. If you are allocating a lot of memory with a Keep-Alive connection, then none of those blocks will be freed until the client is no longer connected.\
+\pard\pardeftab720\ql\qnatural
+
+\f1\fs30 \cf6 \'a0
+\f2\fs32 \cf3 \
+
+\f1\fs30 \cf6 \'a0
+\f2\fs32 \cf3 \
+
+\f1\fs30 \cf6 \'a0
+\f2\fs32 \cf3 \
+
+\f1\fs30 \cf6 \'a0
+\f2\fs32 \cf3 \
+\pard\pardeftab720\ql\qnatural
+
+\f3\b\fs26 \cf3 From:
+\b0 \'a0Barnaby Alter\'a0{\field{\*\fldinst{HYPERLINK "mailto:%5Bmailto:ba36@nyu.edu%5D"}}{\fldrslt \cf5 \ul \ulc5 [mailto:ba36@nyu.edu]}}\'a0\uc0\u8232
+\b Sent:
+\b0 \'a0Friday, December 16, 2011 10:47 AM\uc0\u8232
+\b To:
+\b0 \'a0Hui Zhu\uc0\u8232
+\b Cc:
+\b0 \'a0{\field{\*\fldinst{HYPERLINK "mailto:sys.web@library.nyu.edu"}}{\fldrslt \cf5 \ul \ulc5 sys.web@library.nyu.edu}}\uc0\u8232
+\b Subject:
+\b0 \'a0Re: [REG:111121364786535] Callback:32bit ISAPI filter not working on IIS 7.5 on Server 2008 R2
+\f2\fs32 \
+\'a0\
+Hi Hui,\
+\'a0\
+Thanks for getting back to me with this information. I will follow your debugging information provided below at the earliest chance I have.\
+\'a0\
+I last recompiled the program on Dec 12 with some changes to see if I could get it to work in the new environment, but this change was made after already getting the crashing errors. I can revert it to pre-changes so we can have the same application that worked on the previous environment.\'a0\
+\'a0\
+If there is heap corruption caused by the program, how would one go about "uncorrupting" the heap?\
+\'a0\
+Thanks,\
+\'a0\
+\pard\pardeftab720\ql\qnatural
+
+\f0\fs24 \cf3 Barnaby Alter
+\f2\fs32 \
+
+\f0\fs24 Web Development
+\f2\fs32 \
+
+\f0\fs24 Division of Libraries
+\f2\fs32 \
+
+\f0\fs24 NYU
+\f2\fs32 \
+\'a0\
+On Dec 16, 2011, at 10:46 AM, Hui Zhu wrote:\
+\pard\pardeftab720\sa320\ql\qnatural
+\cf3 \uc0\u8232 \u8232 \
+\pard\pardeftab720\ql\qnatural
+
+\f1\fs30 \cf6 Hi Barnaby,
+\f2\fs32 \cf3 \
+
+\f1\fs30 \cf6 \'a0
+\f2\fs32 \cf3 \
+
+\f1\fs30 \cf6 Good morning! If you need any additional information on our debugging analysis /action plan, please feel free to call or Email me.
+\f2\fs32 \cf3 \
+
+\f1\fs30 \cf6 \'a0
+\f2\fs32 \cf3 \
+
+\f1\fs30 \cf6 Thanks.
+\f2\fs32 \cf3 \
+
+\f1\fs30 \cf6 \'a0
+\f2\fs32 \cf3 \
+
+\f1\fs30 \cf6 hui zhu
+\f2\fs32 \cf3 \
+
+\f1\fs30 \cf6 Senior Escalation Engineer
+\f2\fs32 \cf3 \
+
+\f1\fs30 \cf6 Email:\'a0{\field{\*\fldinst{HYPERLINK "mailto:huizhu@microsoft.com"}}{\fldrslt \cf5 \ul \ulc5 huizhu@microsoft.com}}\'a0\'a0
+\f2\fs32 \cf3 \
+
+\f1\fs30 \cf6 Phone: +1-(469)-775-8674 (Local Number)
+\f2\fs32 \cf3 \
+
+\f1\fs30 \cf6 Time zone: (UTC-06:00) Central Time (US and Canada)
+\f2\fs32 \cf3 \
+
+\f1\fs30 \cf6 Alternative Contact Information
+\f2\fs32 \cf3 \
+
+\f1\fs30 \cf6 Local country phone number:\'a0{\field{\*\fldinst{HYPERLINK "http://support.microsoft.com/globalenglish"}}{\fldrslt \cf5 \ul \ulc5 http://support.microsoft.com/globalenglish}}
+\f2\fs32 \cf3 \
+
+\f1\fs30 \cf6 Extension: 1143227
+\f2\fs32 \cf3 \
+
+\f1\fs30 \cf6 \'a0
+\f2\fs32 \cf3 \
+
+\f1\fs30 \cf6 Meeting and exceeding your expectations are my top priorities. We are interested in any feedback you might have about the service you received on this incident.
+\f2\fs32 \cf3 \
+
+\f1\fs30 \cf6 Manager: Ed Walters
+\f2\fs32 \cf3 \
+
+\f1\fs30 \cf6 Phone: +1 (469) 775-6526
+\f2\fs32 \cf3 \
+
+\f1\fs30 \cf6 Email:\'a0{\field{\*\fldinst{HYPERLINK "mailto:edwalt@microsoft.com"}}{\fldrslt \cf5 \ul \ulc5 edwalt@microsoft.com}}
+\f2\fs32 \cf3 \
+
+\f1\fs30 \cf6 \'a0
+\f2\fs32 \cf3 \
+\pard\pardeftab720\ql\qnatural
+
+\f3\b\fs26 \cf3 From:
+\b0 \'a0Hui Zhu\'a0\uc0\u8232
+\b Sent:
+\b0 \'a0Thursday, December 15, 2011 7:23 PM\uc0\u8232
+\b To:
+\b0 \'a0{\field{\*\fldinst{HYPERLINK "mailto:'ba36@nyu.edu"}}{\fldrslt \cf5 \ul \ulc5 'ba36@nyu.edu}}';\'a0{\field{\*\fldinst{HYPERLINK "mailto:'sys.web@library.nyu.edu"}}{\fldrslt \cf5 \ul \ulc5 'sys.web@library.nyu.edu}}'\uc0\u8232
+\b Cc:
+\b0 \'a0MSSolve Case Email\uc0\u8232
+\b Subject:
+\b0 \'a0[REG:111121364786535] Callback:32bit ISAPI filter not working on IIS 7.5 on Server 2008 R2
+\f2\fs32 \
+\pard\pardeftab720\ql\qnatural
+
+\f1\fs30 \cf3 \'a0
+\f2\fs32 \
+
+\f1\fs30 Hi Barnaby,
+\f2\fs32 \
+
+\f1\fs30 \'a0
+\f2\fs32 \
+
+\f1\fs30 Thank you for choosing Microsoft Dev Support. My name is Hugh Zhu and I am the escalation engineer from HTTP protocol team who will continue working with you on this ISAPI heap corruption case, you can reach me using the contact information below and referencing the case ID.
+\f2\fs32 \
+
+\f1\fs30 \'a0
+\f2\fs32 \
+
+\f1\fs30 I checked the memory dump files:
+\f2\fs32 \
+
+\f1\fs30 We crashed in:
+\f2\fs32 \
+
+\f1\fs30 00dad1f4 7708aebb ntdll!RtlpAnalyzeHeapFailure+0x25b
+\f2\fs32 \
+
+\f1\fs30 00dad2d8 77033cce ntdll!RtlpAllocateHeap+0x62b
+\f2\fs32 \
+
+\f1\fs30 00dad35c 66160269 ntdll!RtlAllocateHeap+0x23a
+\f2\fs32 \
+
+\f1\fs30 00dad37c 661602d1 msvcr100!malloc+0x4b
+\f2\fs32 \
+
+\f1\fs30 00dad398 10001c93 msvcr100!operator new+0x1f
+\f2\fs32 \
+
+\f1\fs30 WARNING: Stack unwind information not available. Following frames may be wrong.
+\f2\fs32 \
+
+\f1\fs30 00dad3bc 10004a08 PDSAuth+0x1c93
+\f2\fs32 \
+
+\f1\fs30 00daf40c 10004ce2 PDSAuth!GetFilterVersion+0x1448
+\f2\fs32 \
+
+\f1\fs30 00daf41c 66239c64 PDSAuth!HttpFilterProc+0x22
+\f2\fs32 \
+
+\f1\fs30 00daf590 66239e09 filter!W3_FILTER_CONTEXT::NotifyFilters+0x153
+\f2\fs32 \
+
+\f1\fs30 00daf5c4 66234cfc filter!W3_FILTER_CONTEXT::HandleRequestStart+0x49
+\f2\fs32 \
+
+\f1\fs30 00daf75c 66235348 filter!GlobalDoWork+0x3ef
+\f2\fs32 \
+
+\f1\fs30 00daf76c 66392246 filter!CIISGlobalModule::OnGlobalPreBeginRequest+0x12
+\f2\fs32 \
+
+\f1\fs30 00daf77c 6637a67a iiscore!VIRTUAL_MODULE::GlobalDoWork+0x53
+\f2\fs32 \
+
+\f1\fs30 00daf7a0 66385953 iiscore!W3_SERVER::GlobalNotify+0x98
+\f2\fs32 \
+
+\f1\fs30 \'a0
+\f2\fs32 \
+
+\f1\fs30 So, When ISAPI filter dll, PDSAuth.dll called C/C++ new operator to access a heap address which had been corrupted/damaged in earlier time, then the entire process was crashed.
+\f2\fs32 \
+
+\f1\fs30 \'a0
+\f2\fs32 \
+
+\f1\fs30 The difficult part for heap corruption is: When the process is trying to access the damaged heap address, the crash will happen. But at that moment the function, which is responsible for damaging the heap in earlier time, had been long gone.
+\f2\fs32 \
+
+\f1\fs30 The exception code: c0000374 means STATUS_HEAP_CORRUPTION
+\f2\fs32 \
+
+\f1\fs30 \'a0
+\f2\fs32 \
+
+\f1\fs30 The real problem we have is:
+\f2\fs32 \
+\pard\pardeftab720\ql\qnatural
+
+\f1\fs30 \cf3 \cb4 Error address: 01a71890
+\f2\fs32 \cb1 \
+
+\f1\fs30 \cb4 Heap handle: 01a70000
+\f2\fs32 \cb1 \
+
+\f1\fs30 \cb4 Error type heap_failure_buffer_overrun (6)\cb1 \'a0, which means in some function had used more memory space than it originally been allocated.
+\f2\fs32 \
+\pard\pardeftab720\ql\qnatural
+
+\f1\fs30 \cf3 \'a0
+\f2\fs32 \
+
+\f1\fs30 To possibly tell which function damaged heap, we can enable PageHeap for the process, which will help to detect the buffer_overrun scenario.
+\f2\fs32 \
+
+\f1\fs30 \'a0
+\f2\fs32 \
+
+\f1\fs30 Here is step:
+\f2\fs32 \
+
+\f1\fs30 1)
+\f2\fs18 \'a0\'a0\'a0\'a0\'a0\'a0
+\f1\fs30 Install 32 bit debugging tools for windows since your IIS is running in 32 bit model
+\f2\fs32 \
+\pard\pardeftab720\ql\qnatural
+{\field{\*\fldinst{HYPERLINK "http://msdl.microsoft.com/download/symbols/debuggers/dbg_x86_6.11.1.404.msi"}}{\fldrslt
+\f1\fs30 \cf5 \ul \ulc5 http://msdl.microsoft.com/download/symbols/debuggers/dbg_x86_6.11.1.404.msi}}\
+\pard\pardeftab720\ql\qnatural
+
+\f1\fs30 \cf3 2)
+\f2\fs18 \'a0\'a0\'a0\'a0\'a0\'a0
+\f1\fs30 Run the 32 bit dos command with \'93run as administrator\'94
+\f2\fs32 \
+
+\f1\fs30 Find \'93c:\\windows\\SysWow64\\cmd.exe\'94 in windows explorer and right click mouse and \'93run as administrator\'94
+\f2\fs32 \
+
+\f1\fs30 3)
+\f2\fs18 \'a0\'a0\'a0\'a0\'a0\'a0
+\f1\fs30 Go to 32 bit debugging tools installation folder.
+\f2\fs32 \
+
+\f1\fs30 4)
+\f2\fs18 \'a0\'a0\'a0\'a0\'a0\'a0
+\f1\fs30 Enable full pageheap for w3wp.exe process
+\f2\fs32 \
+
+\f1\fs30 \'93gflags -p /enable <processname>.exe /full\'94\'a0
+\f2\fs32 \
+
+\f1\fs30 5)
+\f2\fs18 \'a0\'a0\'a0\'a0\'a0\'a0
+\f1\fs30 Then using the previous routine to create the memory dump file.
+\f2\fs32 \
+
+\f1\fs30 \'a0
+\f2\fs32 \
+
+\f1\fs30 Note: enable Full pageheap will increase the w3wp.exe memory consumption. So, we will need to make sure your machine has enough memory.
+\f2\fs32 \
+
+\f1\fs30 Here is the step to disable PageHeap: follow step 1~3, then run command: "gflags -p /disable w3wp.exe"
+\f2\fs32 \
+
+\f1\fs30 \'a0
+\f2\fs32 \
+
+\f1\fs30 Also, to further debugging into the function inside of C:\\Windows\\SysWOW64\\inetsrv\\PDSAuth.dll, we will need your developer provide the match debugging symbol .pdb file.
+\f2\fs32 \
+
+\f1\fs30 \'a0
+\f2\fs32 \
+
+\f1\fs30 Since the following dll was just created 3 days back, we are also wondering any possible new change introduced in PDSAuth.dll may cause the heap buffer overrun issue.
+\f2\fs32 \
+
+\f1\fs30 0:006> lmv m PDSAuth
+\f2\fs32 \
+
+\f1\fs30 start\'a0\'a0\'a0 end\'a0\'a0\'a0\'a0\'a0\'a0\'a0 module name
+\f2\fs32 \
+
+\f1\fs30 10000000 1000d000\'a0\'a0 PDSAuth\'a0\'a0\'a0 (export symbols)\'a0\'a0\'a0\'a0 \'a0\'a0PDSAuth.dll
+\f2\fs32 \
+
+\f1\fs30 \'a0\'a0\'a0 Loaded symbol image file: PDSAuth.dll
+\f2\fs32 \
+
+\f1\fs30 \'a0\'a0\'a0 Image path: C:\\Windows\\SysWOW64\\inetsrv\\PDSAuth.dll
+\f2\fs32 \
+
+\f1\fs30 \'a0\'a0\'a0 Image name: PDSAuth.dll
+\f2\fs32 \
+
+\f1\fs30 \'a0\'a0\'a0\'a0\cb4 Timestamp:\'a0\'a0\'a0\'a0\'a0\'a0\'a0 Mon Dec 12 17:10:57 2011 (4EE68A01)
+\f2\fs32 \cb1 \
+
+\f1\fs30 \'a0
+\f2\fs32 \
+
+\f1\fs30 If you need any additional information or help, please feel free to call or Email me.
+\f2\fs32 \
+
+\f1\fs30 \'a0
+\f2\fs32 \
+
+\f1\fs30 Thanks.
+\f2\fs32 \
+
+\f1\fs30 \'a0
+\f2\fs32 \
+
+\f1\fs30 hui zhu
+\f2\fs32 \
+
+\f1\fs30 Senior Escalation Engineer
+\f2\fs32 \
+
+\f1\fs30 Email:\'a0{\field{\*\fldinst{HYPERLINK "mailto:huizhu@microsoft.com"}}{\fldrslt \cf5 \ul \ulc5 huizhu@microsoft.com}}\'a0\'a0\'a0
+\f2\fs32 \
+
+\f1\fs30 Phone: +1-(469)-775-8674 (Local Number)
+\f2\fs32 \
+
+\f1\fs30 Time zone: (UTC-06:00) Central Time (US and Canada)
+\f2\fs32 \
+
+\f1\fs30 Alternative Contact Information
+\f2\fs32 \
+
+\f1\fs30 Local country phone number:\'a0{\field{\*\fldinst{HYPERLINK "http://support.microsoft.com/globalenglish"}}{\fldrslt \cf5 \ul \ulc5 http://support.microsoft.com/globalenglish}}
+\f2\fs32 \
+
+\f1\fs30 Extension: 1143227
+\f2\fs32 \
+
+\f1\fs30 \'a0
+\f2\fs32 \
+
+\f1\fs30 Meeting and exceeding your expectations are my top priorities. We are interested in any feedback you might have about the service you received on this incident.
+\f2\fs32 \
+
+\f1\fs30 Manager: Ed Walters
+\f2\fs32 \
+
+\f1\fs30 Phone: +1 (469) 775-6526
+\f2\fs32 \
+
+\f1\fs30 Email:\'a0{\field{\*\fldinst{HYPERLINK "mailto:edwalt@microsoft.com"}}{\fldrslt \cf5 \ul \ulc5 edwalt@microsoft.com}}
+\f2\fs32 \
+\'a0\
+\'a0\
+\'a0\
+\
+\page \pard\tx560\tx1120\tx1680\tx2240\tx2800\tx3360\tx3920\tx4480\tx5040\tx5600\tx6160\tx6720\ql\qnatural\pardirnatural
+
+\f0\b\fs24 \cf2 From:
+\b0 \cf3 Hui Zhu <huizhu@microsoft.com>\
+
+\b \cf2 Date:
+\b0 \cf3 December 16, 2011 11:59:19 AM EST\
+
+\b \cf2 To:
+\b0 \cf3 Barnaby Alter <ba36@nyu.edu>\
+
+\b \cf2 Cc:
+\b0 \cf3 "sys.web@library.nyu.edu" <sys.web@library.nyu.edu>\
+
+\b \cf2 Subject: \cf3 RE: [REG:111121364786535] Callback:32bit ISAPI filter not working on IIS 7.5 on Server 2008 R2\
+\pard\tx560\tx1120\tx1680\tx2240\tx2800\tx3360\tx3920\tx4480\tx5040\tx5600\tx6160\tx6720\ql\qnatural\pardirnatural
+
+\b0 \cf3 \
+\pard\pardeftab720\ql\qnatural
+
+\f1\fs30 \cf6 Hi Barnaby, let me give you a call and discuss with you in details.
+\f2\fs32 \cf3 \
+
+\f1\fs30 \cf6 \'a0
+\f2\fs32 \cf3 \
+
+\f1\fs30 \cf6 Thanks.
+\f2\fs32 \cf3 \
+
+\f1\fs30 \cf6 \'a0
+\f2\fs32 \cf3 \
+
+\f1\fs30 \cf6 -hz
+\f2\fs32 \cf3 \
+
+\f1\fs30 \cf6 \'a0
+\f2\fs32 \cf3 \
+\pard\pardeftab720\ql\qnatural
+
+\f3\b\fs26 \cf3 From:
+\b0  Barnaby Alter [mailto:ba36@nyu.edu] \uc0\u8232
+\b Sent:
+\b0  Friday, December 16, 2011 10:47 AM\uc0\u8232
+\b To:
+\b0  Hui Zhu\uc0\u8232
+\b Cc:
+\b0  sys.web@library.nyu.edu\uc0\u8232
+\b Subject:
+\b0  Re: [REG:111121364786535] Callback:32bit ISAPI filter not working on IIS 7.5 on Server 2008 R2
+\f2\fs32 \
+\'a0\
+Hi Hui,\
+\'a0\
+Thanks for getting back to me with this information. I will follow your debugging information provided below at the earliest chance I have.\
+\'a0\
+I last recompiled the program on Dec 12 with some changes to see if I could get it to work in the new environment, but this change was made after already getting the crashing errors. I can revert it to pre-changes so we can have the same application that worked on the previous environment.\'a0\
+\'a0\
+If there is heap corruption caused by the program, how would one go about "uncorrupting" the heap?\
+\'a0\
+Thanks,\
+\'a0\
+\pard\pardeftab720\ql\qnatural
+
+\f0\fs24 \cf3 Barnaby Alter
+\f2\fs32 \
+
+\f0\fs24 Web Development
+\f2\fs32 \
+
+\f0\fs24 Division of Libraries
+\f2\fs32 \
+
+\f0\fs24 NYU
+\f2\fs32 \
+\'a0\
+On Dec 16, 2011, at 10:46 AM, Hui Zhu wrote:\
+\uc0\u8232 \
+\pard\pardeftab720\ql\qnatural
+
+\f1\fs30 \cf6 Hi Barnaby,
+\f2\fs32 \cf3 \
+
+\f1\fs30 \cf6 \'a0
+\f2\fs32 \cf3 \
+
+\f1\fs30 \cf6 Good morning! If you need any additional information on our debugging analysis /action plan, please feel free to call or Email me.
+\f2\fs32 \cf3 \
+
+\f1\fs30 \cf6 \'a0
+\f2\fs32 \cf3 \
+
+\f1\fs30 \cf6 Thanks.
+\f2\fs32 \cf3 \
+
+\f1\fs30 \cf6 \'a0
+\f2\fs32 \cf3 \
+
+\f1\fs30 \cf6 hui zhu
+\f2\fs32 \cf3 \
+
+\f1\fs30 \cf6 Senior Escalation Engineer
+\f2\fs32 \cf3 \
+
+\f1\fs30 \cf6 Email:\'a0{\field{\*\fldinst{HYPERLINK "mailto:huizhu@microsoft.com"}}{\fldrslt \cf5 \ul \ulc5 huizhu@microsoft.com}}\'a0\'a0
+\f2\fs32 \cf3 \
+
+\f1\fs30 \cf6 Phone: +1-(469)-775-8674 (Local Number)
+\f2\fs32 \cf3 \
+
+\f1\fs30 \cf6 Time zone: (UTC-06:00) Central Time (US and Canada)
+\f2\fs32 \cf3 \
+
+\f1\fs30 \cf6 Alternative Contact Information
+\f2\fs32 \cf3 \
+
+\f1\fs30 \cf6 Local country phone number:\'a0{\field{\*\fldinst{HYPERLINK "http://support.microsoft.com/globalenglish"}}{\fldrslt \cf5 \ul \ulc5 http://support.microsoft.com/globalenglish}}
+\f2\fs32 \cf3 \
+
+\f1\fs30 \cf6 Extension: 1143227
+\f2\fs32 \cf3 \
+
+\f1\fs30 \cf6 \'a0
+\f2\fs32 \cf3 \
+
+\f1\fs30 \cf6 Meeting and exceeding your expectations are my top priorities. We are interested in any feedback you might have about the service you received on this incident.
+\f2\fs32 \cf3 \
+
+\f1\fs30 \cf6 Manager: Ed Walters
+\f2\fs32 \cf3 \
+
+\f1\fs30 \cf6 Phone: +1 (469) 775-6526
+\f2\fs32 \cf3 \
+
+\f1\fs30 \cf6 Email:\'a0{\field{\*\fldinst{HYPERLINK "mailto:edwalt@microsoft.com"}}{\fldrslt \cf5 \ul \ulc5 edwalt@microsoft.com}}
+\f2\fs32 \cf3 \
+
+\f1\fs30 \cf6 \'a0
+\f2\fs32 \cf3 \
+\pard\pardeftab720\ql\qnatural
+
+\f3\b\fs26 \cf3 From:
+\b0 \'a0Hui Zhu\'a0\uc0\u8232
+\b Sent:
+\b0 \'a0Thursday, December 15, 2011 7:23 PM\uc0\u8232
+\b To:
+\b0 \'a0{\field{\*\fldinst{HYPERLINK "mailto:'ba36@nyu.edu"}}{\fldrslt \cf5 \ul \ulc5 'ba36@nyu.edu}}';\'a0{\field{\*\fldinst{HYPERLINK "mailto:'sys.web@library.nyu.edu"}}{\fldrslt \cf5 \ul \ulc5 'sys.web@library.nyu.edu}}'\uc0\u8232
+\b Cc:
+\b0 \'a0MSSolve Case Email\uc0\u8232
+\b Subject:
+\b0 \'a0[REG:111121364786535] Callback:32bit ISAPI filter not working on IIS 7.5 on Server 2008 R2
+\f2\fs32 \
+\pard\pardeftab720\ql\qnatural
+
+\f1\fs30 \cf3 \'a0
+\f2\fs32 \
+
+\f1\fs30 Hi Barnaby,
+\f2\fs32 \
+
+\f1\fs30 \'a0
+\f2\fs32 \
+
+\f1\fs30 Thank you for choosing Microsoft Dev Support. My name is Hugh Zhu and I am the escalation engineer from HTTP protocol team who will continue working with you on this ISAPI heap corruption case, you can reach me using the contact information below and referencing the case ID.
+\f2\fs32 \
+
+\f1\fs30 \'a0
+\f2\fs32 \
+
+\f1\fs30 I checked the memory dump files:
+\f2\fs32 \
+
+\f1\fs30 We crashed in:
+\f2\fs32 \
+
+\f1\fs30 00dad1f4 7708aebb ntdll!RtlpAnalyzeHeapFailure+0x25b
+\f2\fs32 \
+
+\f1\fs30 00dad2d8 77033cce ntdll!RtlpAllocateHeap+0x62b
+\f2\fs32 \
+
+\f1\fs30 00dad35c 66160269 ntdll!RtlAllocateHeap+0x23a
+\f2\fs32 \
+
+\f1\fs30 00dad37c 661602d1 msvcr100!malloc+0x4b
+\f2\fs32 \
+
+\f1\fs30 00dad398 10001c93 msvcr100!operator new+0x1f
+\f2\fs32 \
+
+\f1\fs30 WARNING: Stack unwind information not available. Following frames may be wrong.
+\f2\fs32 \
+
+\f1\fs30 00dad3bc 10004a08 PDSAuth+0x1c93
+\f2\fs32 \
+
+\f1\fs30 00daf40c 10004ce2 PDSAuth!GetFilterVersion+0x1448
+\f2\fs32 \
+
+\f1\fs30 00daf41c 66239c64 PDSAuth!HttpFilterProc+0x22
+\f2\fs32 \
+
+\f1\fs30 00daf590 66239e09 filter!W3_FILTER_CONTEXT::NotifyFilters+0x153
+\f2\fs32 \
+
+\f1\fs30 00daf5c4 66234cfc filter!W3_FILTER_CONTEXT::HandleRequestStart+0x49
+\f2\fs32 \
+
+\f1\fs30 00daf75c 66235348 filter!GlobalDoWork+0x3ef
+\f2\fs32 \
+
+\f1\fs30 00daf76c 66392246 filter!CIISGlobalModule::OnGlobalPreBeginRequest+0x12
+\f2\fs32 \
+
+\f1\fs30 00daf77c 6637a67a iiscore!VIRTUAL_MODULE::GlobalDoWork+0x53
+\f2\fs32 \
+
+\f1\fs30 00daf7a0 66385953 iiscore!W3_SERVER::GlobalNotify+0x98
+\f2\fs32 \
+
+\f1\fs30 \'a0
+\f2\fs32 \
+
+\f1\fs30 So, When ISAPI filter dll, PDSAuth.dll called C/C++ new operator to access a heap address which had been corrupted/damaged in earlier time, then the entire process was crashed.
+\f2\fs32 \
+
+\f1\fs30 \'a0
+\f2\fs32 \
+
+\f1\fs30 The difficult part for heap corruption is: When the process is trying to access the damaged heap address, the crash will happen. But at that moment the function, which is responsible for damaging the heap in earlier time, had been long gone.
+\f2\fs32 \
+
+\f1\fs30 The exception code: c0000374 means STATUS_HEAP_CORRUPTION
+\f2\fs32 \
+
+\f1\fs30 \'a0
+\f2\fs32 \
+
+\f1\fs30 The real problem we have is:
+\f2\fs32 \
+\pard\pardeftab720\ql\qnatural
+
+\f1\fs30 \cf3 \cb4 Error address: 01a71890
+\f2\fs32 \cb1 \
+
+\f1\fs30 \cb4 Heap handle: 01a70000
+\f2\fs32 \cb1 \
+
+\f1\fs30 \cb4 Error type heap_failure_buffer_overrun (6)\cb1 \'a0, which means in some function had used more memory space than it originally been allocated.
+\f2\fs32 \
+\pard\pardeftab720\ql\qnatural
+
+\f1\fs30 \cf3 \'a0
+\f2\fs32 \
+
+\f1\fs30 To possibly tell which function damaged heap, we can enable PageHeap for the process, which will help to detect the buffer_overrun scenario.
+\f2\fs32 \
+
+\f1\fs30 \'a0
+\f2\fs32 \
+
+\f1\fs30 Here is step:
+\f2\fs32 \
+
+\f1\fs30 1)
+\f2\fs18 \'a0\'a0\'a0\'a0\'a0\'a0
+\f1\fs30 Install 32 bit debugging tools for windows since your IIS is running in 32 bit model
+\f2\fs32 \
+\pard\pardeftab720\ql\qnatural
+{\field{\*\fldinst{HYPERLINK "http://msdl.microsoft.com/download/symbols/debuggers/dbg_x86_6.11.1.404.msi"}}{\fldrslt
+\f1\fs30 \cf5 \ul \ulc5 http://msdl.microsoft.com/download/symbols/debuggers/dbg_x86_6.11.1.404.msi}}\
+\pard\pardeftab720\ql\qnatural
+
+\f1\fs30 \cf3 2)
+\f2\fs18 \'a0\'a0\'a0\'a0\'a0\'a0
+\f1\fs30 Run the 32 bit dos command with \'93run as administrator\'94
+\f2\fs32 \
+
+\f1\fs30 Find \'93c:\\windows\\SysWow64\\cmd.exe\'94 in windows explorer and right click mouse and \'93run as administrator\'94
+\f2\fs32 \
+
+\f1\fs30 3)
+\f2\fs18 \'a0\'a0\'a0\'a0\'a0\'a0
+\f1\fs30 Go to 32 bit debugging tools installation folder.
+\f2\fs32 \
+
+\f1\fs30 4)
+\f2\fs18 \'a0\'a0\'a0\'a0\'a0\'a0
+\f1\fs30 Enable full pageheap for w3wp.exe process
+\f2\fs32 \
+
+\f1\fs30 \'93gflags -p /enable <processname>.exe /full\'94\'a0
+\f2\fs32 \
+
+\f1\fs30 5)
+\f2\fs18 \'a0\'a0\'a0\'a0\'a0\'a0
+\f1\fs30 Then using the previous routine to create the memory dump file.
+\f2\fs32 \
+
+\f1\fs30 \'a0
+\f2\fs32 \
+
+\f1\fs30 Note: enable Full pageheap will increase the w3wp.exe memory consumption. So, we will need to make sure your machine has enough memory.
+\f2\fs32 \
+
+\f1\fs30 Here is the step to disable PageHeap: follow step 1~3, then run command: "gflags -p /disable w3wp.exe"
+\f2\fs32 \
+
+\f1\fs30 \'a0
+\f2\fs32 \
+
+\f1\fs30 Also, to further debugging into the function inside of C:\\Windows\\SysWOW64\\inetsrv\\PDSAuth.dll, we will need your developer provide the match debugging symbol .pdb file.
+\f2\fs32 \
+
+\f1\fs30 \'a0
+\f2\fs32 \
+
+\f1\fs30 Since the following dll was just created 3 days back, we are also wondering any possible new change introduced in PDSAuth.dll may cause the heap buffer overrun issue.
+\f2\fs32 \
+
+\f1\fs30 0:006> lmv m PDSAuth
+\f2\fs32 \
+
+\f1\fs30 start\'a0\'a0\'a0 end\'a0\'a0\'a0\'a0\'a0\'a0\'a0 module name
+\f2\fs32 \
+
+\f1\fs30 10000000 1000d000\'a0\'a0 PDSAuth\'a0\'a0\'a0 (export symbols)\'a0\'a0\'a0\'a0 \'a0\'a0PDSAuth.dll
+\f2\fs32 \
+
+\f1\fs30 \'a0\'a0\'a0 Loaded symbol image file: PDSAuth.dll
+\f2\fs32 \
+
+\f1\fs30 \'a0\'a0\'a0 Image path: C:\\Windows\\SysWOW64\\inetsrv\\PDSAuth.dll
+\f2\fs32 \
+
+\f1\fs30 \'a0\'a0\'a0 Image name: PDSAuth.dll
+\f2\fs32 \
+
+\f1\fs30 \'a0\'a0\'a0\'a0\cb4 Timestamp:\'a0\'a0\'a0\'a0\'a0\'a0\'a0 Mon Dec 12 17:10:57 2011 (4EE68A01)
+\f2\fs32 \cb1 \
+
+\f1\fs30 \'a0
+\f2\fs32 \
+
+\f1\fs30 If you need any additional information or help, please feel free to call or Email me.
+\f2\fs32 \
+
+\f1\fs30 \'a0
+\f2\fs32 \
+
+\f1\fs30 Thanks.
+\f2\fs32 \
+
+\f1\fs30 \'a0
+\f2\fs32 \
+
+\f1\fs30 hui zhu
+\f2\fs32 \
+
+\f1\fs30 Senior Escalation Engineer
+\f2\fs32 \
+
+\f1\fs30 Email:\'a0{\field{\*\fldinst{HYPERLINK "mailto:huizhu@microsoft.com"}}{\fldrslt \cf5 \ul \ulc5 huizhu@microsoft.com}}\'a0\'a0\'a0
+\f2\fs32 \
+
+\f1\fs30 Phone: +1-(469)-775-8674 (Local Number)
+\f2\fs32 \
+
+\f1\fs30 Time zone: (UTC-06:00) Central Time (US and Canada)
+\f2\fs32 \
+
+\f1\fs30 Alternative Contact Information
+\f2\fs32 \
+
+\f1\fs30 Local country phone number:\'a0{\field{\*\fldinst{HYPERLINK "http://support.microsoft.com/globalenglish"}}{\fldrslt \cf5 \ul \ulc5 http://support.microsoft.com/globalenglish}}
+\f2\fs32 \
+
+\f1\fs30 Extension: 1143227
+\f2\fs32 \
+
+\f1\fs30 \'a0
+\f2\fs32 \
+
+\f1\fs30 Meeting and exceeding your expectations are my top priorities. We are interested in any feedback you might have about the service you received on this incident.
+\f2\fs32 \
+
+\f1\fs30 Manager: Ed Walters
+\f2\fs32 \
+
+\f1\fs30 Phone: +1 (469) 775-6526
+\f2\fs32 \
+
+\f1\fs30 Email:\'a0{\field{\*\fldinst{HYPERLINK "mailto:edwalt@microsoft.com"}}{\fldrslt \cf5 \ul \ulc5 edwalt@microsoft.com}}
+\f2\fs32 \
+\'a0\
+\
+\page \pard\tx560\tx1120\tx1680\tx2240\tx2800\tx3360\tx3920\tx4480\tx5040\tx5600\tx6160\tx6720\ql\qnatural\pardirnatural
+
+\f0\b\fs24 \cf2 From:
+\b0 \cf3 Hui Zhu <huizhu@microsoft.com>\
+
+\b \cf2 Date:
+\b0 \cf3 December 16, 2011 12:10:45 PM EST\
+
+\b \cf2 To:
+\b0 \cf3 Barnaby Alter <ba36@nyu.edu>\
+
+\b \cf2 Subject: \cf3 RE: [REG:111121364786535] Callback:32bit ISAPI filter not working on IIS 7.5 on Server 2008 R2\
+\pard\tx560\tx1120\tx1680\tx2240\tx2800\tx3360\tx3920\tx4480\tx5040\tx5600\tx6160\tx6720\ql\qnatural\pardirnatural
+
+\b0 \cf3 \
+\pard\pardeftab720\ql\qnatural
+{\field{\*\fldinst{HYPERLINK "http://msdn.microsoft.com/en-us/library/ms524517(v=VS.90).aspx"}}{\fldrslt
+\f1\fs30 \cf5 \ul \ulc5 http://msdn.microsoft.com/en-us/library/ms524517(v=VS.90).aspx}}
+\f2\fs32 \
+\pard\pardeftab720\ql\qnatural
+
+\f1\fs30 \cf6 \'a0
+\f2\fs32 \cf3 \
+\pard\pardeftab720\ql\qnatural
+{\field{\*\fldinst{HYPERLINK "http://msdn.microsoft.com/en-us/library/ms525115(v=VS.90).aspx"}}{\fldrslt
+\f1\fs30 \cf5 \ul \ulc5 http://msdn.microsoft.com/en-us/library/ms525115(v=VS.90).aspx}}\
+\pard\pardeftab720\sa320\ql\qnatural
+\cf3 You can call
+\b AllocMem
+\b0  as many times as your code requires, but you cannot flush the
+\b AllocMem
+\b0  buffers. IIS maintains a list of allocated memory blocks created in the filter context and frees them after a SF_NOTIFY_END_OF_NET_SESSION notification. This means that the lifespan of
+\b AllocMem
+\b0  memory blocks is associated with the connection to the client, not with a particular request. If you are allocating a lot of memory with a Keep-Alive connection, then none of those blocks will be freed until the client is no longer connected.\
+\pard\pardeftab720\ql\qnatural
+
+\f1\fs30 \cf6 \'a0
+\f2\fs32 \cf3 \
+
+\f1\fs30 \cf6 \'a0
+\f2\fs32 \cf3 \
+
+\f1\fs30 \cf6 \'a0
+\f2\fs32 \cf3 \
+
+\f1\fs30 \cf6 \'a0
+\f2\fs32 \cf3 \
+\pard\pardeftab720\ql\qnatural
+
+\f3\b\fs26 \cf3 From:
+\b0  Barnaby Alter [mailto:ba36@nyu.edu] \uc0\u8232
+\b Sent:
+\b0  Friday, December 16, 2011 10:47 AM\uc0\u8232
+\b To:
+\b0  Hui Zhu\uc0\u8232
+\b Cc:
+\b0  sys.web@library.nyu.edu\uc0\u8232
+\b Subject:
+\b0  Re: [REG:111121364786535] Callback:32bit ISAPI filter not working on IIS 7.5 on Server 2008 R2
+\f2\fs32 \
+\'a0\
+Hi Hui,\
+\'a0\
+Thanks for getting back to me with this information. I will follow your debugging information provided below at the earliest chance I have.\
+\'a0\
+I last recompiled the program on Dec 12 with some changes to see if I could get it to work in the new environment, but this change was made after already getting the crashing errors. I can revert it to pre-changes so we can have the same application that worked on the previous environment.\'a0\
+\'a0\
+If there is heap corruption caused by the program, how would one go about "uncorrupting" the heap?\
+\'a0\
+Thanks,\
+\'a0\
+\pard\pardeftab720\ql\qnatural
+
+\f0\fs24 \cf3 Barnaby Alter
+\f2\fs32 \
+
+\f0\fs24 Web Development
+\f2\fs32 \
+
+\f0\fs24 Division of Libraries
+\f2\fs32 \
+
+\f0\fs24 NYU
+\f2\fs32 \
+\'a0\
+On Dec 16, 2011, at 10:46 AM, Hui Zhu wrote:\
+\uc0\u8232 \
+\pard\pardeftab720\ql\qnatural
+
+\f1\fs30 \cf6 Hi Barnaby,
+\f2\fs32 \cf3 \
+
+\f1\fs30 \cf6 \'a0
+\f2\fs32 \cf3 \
+
+\f1\fs30 \cf6 Good morning! If you need any additional information on our debugging analysis /action plan, please feel free to call or Email me.
+\f2\fs32 \cf3 \
+
+\f1\fs30 \cf6 \'a0
+\f2\fs32 \cf3 \
+
+\f1\fs30 \cf6 Thanks.
+\f2\fs32 \cf3 \
+
+\f1\fs30 \cf6 \'a0
+\f2\fs32 \cf3 \
+
+\f1\fs30 \cf6 hui zhu
+\f2\fs32 \cf3 \
+
+\f1\fs30 \cf6 Senior Escalation Engineer
+\f2\fs32 \cf3 \
+
+\f1\fs30 \cf6 Email:\'a0{\field{\*\fldinst{HYPERLINK "mailto:huizhu@microsoft.com"}}{\fldrslt \cf5 \ul \ulc5 huizhu@microsoft.com}}\'a0\'a0
+\f2\fs32 \cf3 \
+
+\f1\fs30 \cf6 Phone: +1-(469)-775-8674 (Local Number)
+\f2\fs32 \cf3 \
+
+\f1\fs30 \cf6 Time zone: (UTC-06:00) Central Time (US and Canada)
+\f2\fs32 \cf3 \
+
+\f1\fs30 \cf6 Alternative Contact Information
+\f2\fs32 \cf3 \
+
+\f1\fs30 \cf6 Local country phone number:\'a0{\field{\*\fldinst{HYPERLINK "http://support.microsoft.com/globalenglish"}}{\fldrslt \cf5 \ul \ulc5 http://support.microsoft.com/globalenglish}}
+\f2\fs32 \cf3 \
+
+\f1\fs30 \cf6 Extension: 1143227
+\f2\fs32 \cf3 \
+
+\f1\fs30 \cf6 \'a0
+\f2\fs32 \cf3 \
+
+\f1\fs30 \cf6 Meeting and exceeding your expectations are my top priorities. We are interested in any feedback you might have about the service you received on this incident.
+\f2\fs32 \cf3 \
+
+\f1\fs30 \cf6 Manager: Ed Walters
+\f2\fs32 \cf3 \
+
+\f1\fs30 \cf6 Phone: +1 (469) 775-6526
+\f2\fs32 \cf3 \
+
+\f1\fs30 \cf6 Email:\'a0{\field{\*\fldinst{HYPERLINK "mailto:edwalt@microsoft.com"}}{\fldrslt \cf5 \ul \ulc5 edwalt@microsoft.com}}
+\f2\fs32 \cf3 \
+
+\f1\fs30 \cf6 \'a0
+\f2\fs32 \cf3 \
+\pard\pardeftab720\ql\qnatural
+
+\f3\b\fs26 \cf3 From:
+\b0 \'a0Hui Zhu\'a0\uc0\u8232
+\b Sent:
+\b0 \'a0Thursday, December 15, 2011 7:23 PM\uc0\u8232
+\b To:
+\b0 \'a0{\field{\*\fldinst{HYPERLINK "mailto:'ba36@nyu.edu"}}{\fldrslt \cf5 \ul \ulc5 'ba36@nyu.edu}}';\'a0{\field{\*\fldinst{HYPERLINK "mailto:'sys.web@library.nyu.edu"}}{\fldrslt \cf5 \ul \ulc5 'sys.web@library.nyu.edu}}'\uc0\u8232
+\b Cc:
+\b0 \'a0MSSolve Case Email\uc0\u8232
+\b Subject:
+\b0 \'a0[REG:111121364786535] Callback:32bit ISAPI filter not working on IIS 7.5 on Server 2008 R2
+\f2\fs32 \
+\pard\pardeftab720\ql\qnatural
+
+\f1\fs30 \cf3 \'a0
+\f2\fs32 \
+
+\f1\fs30 Hi Barnaby,
+\f2\fs32 \
+
+\f1\fs30 \'a0
+\f2\fs32 \
+
+\f1\fs30 Thank you for choosing Microsoft Dev Support. My name is Hugh Zhu and I am the escalation engineer from HTTP protocol team who will continue working with you on this ISAPI heap corruption case, you can reach me using the contact information below and referencing the case ID.
+\f2\fs32 \
+
+\f1\fs30 \'a0
+\f2\fs32 \
+
+\f1\fs30 I checked the memory dump files:
+\f2\fs32 \
+
+\f1\fs30 We crashed in:
+\f2\fs32 \
+
+\f1\fs30 00dad1f4 7708aebb ntdll!RtlpAnalyzeHeapFailure+0x25b
+\f2\fs32 \
+
+\f1\fs30 00dad2d8 77033cce ntdll!RtlpAllocateHeap+0x62b
+\f2\fs32 \
+
+\f1\fs30 00dad35c 66160269 ntdll!RtlAllocateHeap+0x23a
+\f2\fs32 \
+
+\f1\fs30 00dad37c 661602d1 msvcr100!malloc+0x4b
+\f2\fs32 \
+
+\f1\fs30 00dad398 10001c93 msvcr100!operator new+0x1f
+\f2\fs32 \
+
+\f1\fs30 WARNING: Stack unwind information not available. Following frames may be wrong.
+\f2\fs32 \
+
+\f1\fs30 00dad3bc 10004a08 PDSAuth+0x1c93
+\f2\fs32 \
+
+\f1\fs30 00daf40c 10004ce2 PDSAuth!GetFilterVersion+0x1448
+\f2\fs32 \
+
+\f1\fs30 00daf41c 66239c64 PDSAuth!HttpFilterProc+0x22
+\f2\fs32 \
+
+\f1\fs30 00daf590 66239e09 filter!W3_FILTER_CONTEXT::NotifyFilters+0x153
+\f2\fs32 \
+
+\f1\fs30 00daf5c4 66234cfc filter!W3_FILTER_CONTEXT::HandleRequestStart+0x49
+\f2\fs32 \
+
+\f1\fs30 00daf75c 66235348 filter!GlobalDoWork+0x3ef
+\f2\fs32 \
+
+\f1\fs30 00daf76c 66392246 filter!CIISGlobalModule::OnGlobalPreBeginRequest+0x12
+\f2\fs32 \
+
+\f1\fs30 00daf77c 6637a67a iiscore!VIRTUAL_MODULE::GlobalDoWork+0x53
+\f2\fs32 \
+
+\f1\fs30 00daf7a0 66385953 iiscore!W3_SERVER::GlobalNotify+0x98
+\f2\fs32 \
+
+\f1\fs30 \'a0
+\f2\fs32 \
+
+\f1\fs30 So, When ISAPI filter dll, PDSAuth.dll called C/C++ new operator to access a heap address which had been corrupted/damaged in earlier time, then the entire process was crashed.
+\f2\fs32 \
+
+\f1\fs30 \'a0
+\f2\fs32 \
+
+\f1\fs30 The difficult part for heap corruption is: When the process is trying to access the damaged heap address, the crash will happen. But at that moment the function, which is responsible for damaging the heap in earlier time, had been long gone.
+\f2\fs32 \
+
+\f1\fs30 The exception code: c0000374 means STATUS_HEAP_CORRUPTION
+\f2\fs32 \
+
+\f1\fs30 \'a0
+\f2\fs32 \
+
+\f1\fs30 The real problem we have is:
+\f2\fs32 \
+\pard\pardeftab720\ql\qnatural
+
+\f1\fs30 \cf3 \cb4 Error address: 01a71890
+\f2\fs32 \cb1 \
+
+\f1\fs30 \cb4 Heap handle: 01a70000
+\f2\fs32 \cb1 \
+
+\f1\fs30 \cb4 Error type heap_failure_buffer_overrun (6)\cb1 \'a0, which means in some function had used more memory space than it originally been allocated.
+\f2\fs32 \
+\pard\pardeftab720\ql\qnatural
+
+\f1\fs30 \cf3 \'a0
+\f2\fs32 \
+
+\f1\fs30 To possibly tell which function damaged heap, we can enable PageHeap for the process, which will help to detect the buffer_overrun scenario.
+\f2\fs32 \
+
+\f1\fs30 \'a0
+\f2\fs32 \
+
+\f1\fs30 Here is step:
+\f2\fs32 \
+
+\f1\fs30 1)
+\f2\fs18 \'a0\'a0\'a0\'a0\'a0\'a0
+\f1\fs30 Install 32 bit debugging tools for windows since your IIS is running in 32 bit model
+\f2\fs32 \
+\pard\pardeftab720\ql\qnatural
+{\field{\*\fldinst{HYPERLINK "http://msdl.microsoft.com/download/symbols/debuggers/dbg_x86_6.11.1.404.msi"}}{\fldrslt
+\f1\fs30 \cf5 \ul \ulc5 http://msdl.microsoft.com/download/symbols/debuggers/dbg_x86_6.11.1.404.msi}}\
+\pard\pardeftab720\ql\qnatural
+
+\f1\fs30 \cf3 2)
+\f2\fs18 \'a0\'a0\'a0\'a0\'a0\'a0
+\f1\fs30 Run the 32 bit dos command with \'93run as administrator\'94
+\f2\fs32 \
+
+\f1\fs30 Find \'93c:\\windows\\SysWow64\\cmd.exe\'94 in windows explorer and right click mouse and \'93run as administrator\'94
+\f2\fs32 \
+
+\f1\fs30 3)
+\f2\fs18 \'a0\'a0\'a0\'a0\'a0\'a0
+\f1\fs30 Go to 32 bit debugging tools installation folder.
+\f2\fs32 \
+
+\f1\fs30 4)
+\f2\fs18 \'a0\'a0\'a0\'a0\'a0\'a0
+\f1\fs30 Enable full pageheap for w3wp.exe process
+\f2\fs32 \
+
+\f1\fs30 \'93gflags -p /enable <processname>.exe /full\'94\'a0
+\f2\fs32 \
+
+\f1\fs30 5)
+\f2\fs18 \'a0\'a0\'a0\'a0\'a0\'a0
+\f1\fs30 Then using the previous routine to create the memory dump file.
+\f2\fs32 \
+
+\f1\fs30 \'a0
+\f2\fs32 \
+
+\f1\fs30 Note: enable Full pageheap will increase the w3wp.exe memory consumption. So, we will need to make sure your machine has enough memory.
+\f2\fs32 \
+
+\f1\fs30 Here is the step to disable PageHeap: follow step 1~3, then run command: "gflags -p /disable w3wp.exe"
+\f2\fs32 \
+
+\f1\fs30 \'a0
+\f2\fs32 \
+
+\f1\fs30 Also, to further debugging into the function inside of C:\\Windows\\SysWOW64\\inetsrv\\PDSAuth.dll, we will need your developer provide the match debugging symbol .pdb file.
+\f2\fs32 \
+
+\f1\fs30 \'a0
+\f2\fs32 \
+
+\f1\fs30 Since the following dll was just created 3 days back, we are also wondering any possible new change introduced in PDSAuth.dll may cause the heap buffer overrun issue.
+\f2\fs32 \
+
+\f1\fs30 0:006> lmv m PDSAuth
+\f2\fs32 \
+
+\f1\fs30 start\'a0\'a0\'a0 end\'a0\'a0\'a0\'a0\'a0\'a0\'a0 module name
+\f2\fs32 \
+
+\f1\fs30 10000000 1000d000\'a0\'a0 PDSAuth\'a0\'a0\'a0 (export symbols)\'a0\'a0\'a0\'a0 \'a0\'a0PDSAuth.dll
+\f2\fs32 \
+
+\f1\fs30 \'a0\'a0\'a0 Loaded symbol image file: PDSAuth.dll
+\f2\fs32 \
+
+\f1\fs30 \'a0\'a0\'a0 Image path: C:\\Windows\\SysWOW64\\inetsrv\\PDSAuth.dll
+\f2\fs32 \
+
+\f1\fs30 \'a0\'a0\'a0 Image name: PDSAuth.dll
+\f2\fs32 \
+
+\f1\fs30 \'a0\'a0\'a0\'a0\cb4 Timestamp:\'a0\'a0\'a0\'a0\'a0\'a0\'a0 Mon Dec 12 17:10:57 2011 (4EE68A01)
+\f2\fs32 \cb1 \
+
+\f1\fs30 \'a0
+\f2\fs32 \
+
+\f1\fs30 If you need any additional information or help, please feel free to call or Email me.
+\f2\fs32 \
+
+\f1\fs30 \'a0
+\f2\fs32 \
+
+\f1\fs30 Thanks.
+\f2\fs32 \
+
+\f1\fs30 \'a0
+\f2\fs32 \
+
+\f1\fs30 hui zhu
+\f2\fs32 \
+
+\f1\fs30 Senior Escalation Engineer
+\f2\fs32 \
+
+\f1\fs30 Email:\'a0{\field{\*\fldinst{HYPERLINK "mailto:huizhu@microsoft.com"}}{\fldrslt \cf5 \ul \ulc5 huizhu@microsoft.com}}\'a0\'a0\'a0
+\f2\fs32 \
+
+\f1\fs30 Phone: +1-(469)-775-8674 (Local Number)
+\f2\fs32 \
+
+\f1\fs30 Time zone: (UTC-06:00) Central Time (US and Canada)
+\f2\fs32 \
+
+\f1\fs30 Alternative Contact Information
+\f2\fs32 \
+
+\f1\fs30 Local country phone number:\'a0{\field{\*\fldinst{HYPERLINK "http://support.microsoft.com/globalenglish"}}{\fldrslt \cf5 \ul \ulc5 http://support.microsoft.com/globalenglish}}
+\f2\fs32 \
+
+\f1\fs30 Extension: 1143227
+\f2\fs32 \
+
+\f1\fs30 \'a0
+\f2\fs32 \
+
+\f1\fs30 Meeting and exceeding your expectations are my top priorities. We are interested in any feedback you might have about the service you received on this incident.
+\f2\fs32 \
+
+\f1\fs30 Manager: Ed Walters
+\f2\fs32 \
+
+\f1\fs30 Phone: +1 (469) 775-6526
+\f2\fs32 \
+
+\f1\fs30 Email:\'a0{\field{\*\fldinst{HYPERLINK "mailto:edwalt@microsoft.com"}}{\fldrslt \cf5 \ul \ulc5 edwalt@microsoft.com}}
+\f2\fs32 \
+\'a0\
+}
